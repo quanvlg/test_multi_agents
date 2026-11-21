@@ -66,9 +66,10 @@ Phụ thuộc: Phase 1a. Điều kiện xong (đúng danh sách G1 của spec §
 - [x] Probe Boss quyết định `execution_authorization` đã được sửa bằng migration `20261121010000_approval_role_guard.sql` (trigger chặn quyết định sai vai trò, theo phương án (a) đã duyệt). Kết quả: 36/36 probe đạt.
 - [x] FSM task (§5.1, 24 dòng → cạnh) và attempt (§5.2) trong `packages/domain`, có test T38: 196 cặp trạng thái, trạng thái kết thúc, không nhảy cóc. 34 unit test đạt.
 - [ ] Giả định cần xác nhận: attempt `claimed`/`starting` → `expired` khi quá hạn start (spec §5.2 không ghi rõ cạnh này).
-- [ ] Vai trò DB `app_rw`, `retention_job`, `migrator` và test quyền
 - [ ] `packages/domain`: FSM task §5.1, FSM attempt §5.2, digest JCS RFC 8785
-- [ ] Idempotency key, AuthZ theo project, actor context từ credential
+- [x] Idempotency key (`src/idempotency.ts`, dùng cho handoff và claim), AuthZ theo project (`src/authz.ts`: 404 khi không có membership, 403 khi thiếu quyền, membership bị tắt coi như không có), giữ chỗ pháp lý khi dọn dẹp (`src/retention.ts`). Test: T08, T09, T35, T36, T37 trong `test/ops.int.test.ts`, 7/7 đạt.
+- [ ] Actor context từ credential thật (chưa có API layer; tạm truyền actorId)
+- [ ] Vai trò DB `app_rw`, `retention_job`, `migrator`: chưa tạo trong migration, chưa test quyền (cần bổ sung)
 - [x] Atomic Claim §6.3 (13 bước, idempotency, lock order §6.1) trong `apps/orchestrator-scheduler/src/claim.ts`. Test: 18 test trong `test/claim.int.test.ts` gồm T44, T46, T47, T48 và các điều kiện chặn (critical, dependency, max_attempts, ngân sách, rủi ro cao, vô hiệu hóa approval, idempotency). Chưa có test đồng thời T02, T03 (bước 7).
 - [x] Handoff, expiry, cancel, revoke với fencing 6-tuple trong `apps/orchestrator-scheduler/src/lifecycle.ts`. 14 test trong `test/lifecycle.int.test.ts`: T04, T07, T10, T11, T12 và handoff, thu hồi, không giải phóng hai lần. Kiểm tra fence theo thứ tự: epoch (410), khớp 6-tuple (409), lease và attempt còn sống (410).
 - [ ] Dependency DAG, project pause (drain/stop), control epoch trong credential

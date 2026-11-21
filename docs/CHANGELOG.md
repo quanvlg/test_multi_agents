@@ -1,5 +1,13 @@
 # Nhật ký thay đổi
 
+## 2026-11-21 - Phase 1b, bước 6: idempotency, AuthZ, retention
+- `src/idempotency.ts`: giữ chỗ key cùng transaction, lưu kết quả 2xx, gỡ key khi lỗi nghiệp vụ.
+- `src/operations.ts`: handoff có idempotency (T09: retry không tạo handoff thứ hai).
+- `src/authz.ts`: ma trận quyền theo project; khác project trả 404, thiếu quyền trả 403.
+- `src/retention.ts`: dọn artifact, bỏ qua artifact có legal_hold (T36).
+- 7 test trong `test/ops.int.test.ts` (T08, T09, T35, T36, T37). Test tích hợp 77/77; `npm run check` đạt.
+- Chưa làm: vai trò DB `app_rw`, `retention_job`, `migrator` (cần bổ sung migration và test quyền).
+
 ## 2026-11-21 - Phase 1b, bước 5: vòng đời attempt
 - `apps/orchestrator-scheduler/src/lifecycle.ts`: handoff, advanceAttempt, expireLease, requestCancel, confirmCancel, revokeAttempt. Giải phóng slot một lần, đối chiếu 6-tuple, khóa theo §6.1.
 - `packages/domain`: thêm cạnh `lease_expired` (executing → retry_wait), theo §5.1.
