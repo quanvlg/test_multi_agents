@@ -15,3 +15,4 @@ export {
   InvalidAttemptTransitionError,
   type AttemptState,
 } from './fsm-attempt.js';
+export { AGENT_ROLES, TOKEN_RANGE_BY_ROLE, attemptTokenCap, type AgentRole } from './agent-roles.js';

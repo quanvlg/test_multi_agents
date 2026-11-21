@@ -115,7 +115,6 @@ export function params(w: World, over: Partial<ClaimParams> = {}): ClaimParams {
     idempotencyKey: uid(),
     requestHash: h64(),
     omniroute: OMNI,
-    maxTokensAttempt: 1000,
     maxCostMicrosAttempt: 250_000,
     now: w.now,
     ...over,

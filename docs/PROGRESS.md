@@ -26,7 +26,10 @@ Chốt các quyết định chặn G0, chuẩn bị repo và hạ tầng. Điề
 - [x] D09 (giai đoạn test): repo mới `quanvlg/mac-pilot-app` (private) đã tạo và đẩy commit `c6bae44`, có 6 test và CI
 - [ ] Repo pilot thứ hai (chọn sau, chặn G5)
 - [x] D16 (giai đoạn test): trần ngày 2 USD, trần attempt 0,25 USD
-- [ ] Số token tối đa theo attempt, chờ chọn model và giá — chặn G5
+- [x] D16 giai đoạn test: trần ngày 2 USD cộng dồn (migration `20261121030000_budget_spent.sql`, test `test/budget.int.test.ts`), trần attempt 0,25 USD
+- [x] Số token tối đa theo attempt theo vai trò agent (Owner duyệt): planner 8k–16k, architect 12k–20k, coder 8k–16k, reviewer 6k–12k, tester 4k–8k, debugger 8k–16k. Giữ chỗ theo cận trên. Migration `20261121040000_agent_role.sql`.
+- [x] Usage vượt trần attempt: quyết toán tạm dừng project (status paused) và ghi audit `budget_overrun`; chờ Owner xem xét rồi mới mở lại. Chi tiêu chỉ cộng trong phần còn lại của cửa sổ.
+- [ ] Trần token ngày (hiện chưa có; chỉ có trần USD ngày 2 USD)
 - [ ] CHỜ Owner: D06 đích backup off-host (backup hiện trên cùng Debian, chưa đạt)
 - [x] Đã đẩy commit đầu tiên `1a31b86` lên `origin/main`
 - [ ] BLOCKED: branch protection cho `main`. GitHub trả 403: repo private trên gói hiện tại không hỗ trợ. Chọn: nâng lên GitHub Pro, hoặc đổi sang public, hoặc chấp nhận không có protection và dựa vào quy trình PR + CODEOWNERS
@@ -69,7 +72,7 @@ Phụ thuộc: Phase 1a. Điều kiện xong (đúng danh sách G1 của spec §
 - [ ] `packages/domain`: FSM task §5.1, FSM attempt §5.2, digest JCS RFC 8785
 - [x] Idempotency key (`src/idempotency.ts`, dùng cho handoff và claim), AuthZ theo project (`src/authz.ts`: 404 khi không có membership, 403 khi thiếu quyền, membership bị tắt coi như không có), giữ chỗ pháp lý khi dọn dẹp (`src/retention.ts`). Test: T08, T09, T35, T36, T37 trong `test/ops.int.test.ts`, 7/7 đạt.
 - [ ] Actor context từ credential thật (chưa có API layer; tạm truyền actorId)
-- [ ] Vai trò DB `app_rw`, `retention_job`, `migrator`: chưa tạo trong migration, chưa test quyền (cần bổ sung)
+- [x] Vai trò DB `app_rw`, `retention_job`, `migrator` (migration `20261121020000_db_roles.sql`): migrator sở hữu mọi bảng; app_rw không DELETE/TRUNCATE/ALTER/CREATE và chỉ SELECT/INSERT trên 7 bảng append-only; retention_job chỉ xóa outbox đã delivered và artifact không legal_hold (RLS). 9 test quyền trong `apps/orchestrator-scheduler/test/db-roles.int.test.ts`. Vai trò là NOLOGIN; tài khoản đăng nhập do Operator tạo.
 - [x] Atomic Claim §6.3 (13 bước, idempotency, lock order §6.1) trong `apps/orchestrator-scheduler/src/claim.ts`. Test: 18 test trong `test/claim.int.test.ts` gồm T44, T46, T47, T48 và các điều kiện chặn (critical, dependency, max_attempts, ngân sách, rủi ro cao, vô hiệu hóa approval, idempotency). Chưa có test đồng thời T02, T03 (bước 7).
 - [x] Handoff, expiry, cancel, revoke với fencing 6-tuple trong `apps/orchestrator-scheduler/src/lifecycle.ts`. 14 test trong `test/lifecycle.int.test.ts`: T04, T07, T10, T11, T12 và handoff, thu hồi, không giải phóng hai lần. Kiểm tra fence theo thứ tự: epoch (410), khớp 6-tuple (409), lease và attempt còn sống (410).
 - [ ] Dependency DAG, project pause (drain/stop), control epoch trong credential

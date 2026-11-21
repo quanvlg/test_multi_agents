@@ -1,4 +1,5 @@
 import type postgres from 'postgres';
+import { attemptTokenCap, type AgentRole } from '@mac/domain';
 
 /**
  * Atomic claim theo spec v2.10 §6.3 (13 bước) và lock order §6.1.
@@ -20,7 +21,8 @@ export interface ClaimParams {
   /** Cấu hình OmniRoute đang chạy: khớp với compatibility_profiles (§8.1). */
   omniroute: { version: string; configDigest: string };
   /** Trần của một attempt (D16). */
-  maxTokensAttempt: number;
+  /** Ghi đè tùy chọn. Mặc định lấy theo vai trò agent của task (bảng trần theo vai trò). */
+  maxTokensAttempt?: number;
   maxCostMicrosAttempt: number;
   now: Date;
   leaseTtlSeconds?: number;
@@ -144,13 +146,14 @@ async function claimFromProject(
       revision: number;
       input_id: string;
       input_digest: string;
+      agent_role: string;
       risk_level: string;
       attempt_count: number;
       max_attempts: number;
     }[]
   >`
-    select t.id, t.current_revision as revision, t.current_input_id as input_id, ei.input_digest,
-           t.risk_level, t.attempt_count, t.max_attempts
+    select t.id, t.current_revision as revision, t.current_input_id as input_id, ei.input_digest, t.agent_role,
+           t.risk_level, t.agent_role, t.attempt_count, t.max_attempts
     from tasks t
     join repositories r on r.id = t.repository_id
     join execution_inputs ei on ei.id = t.current_input_id and ei.project_id = t.project_id
@@ -194,21 +197,25 @@ async function claimFromProject(
         reserved_tokens: string;
         max_cost_micros: string;
         reserved_cost_micros: string;
+        spent_tokens: string;
+        spent_cost_micros: string;
       }[]
     >`
-      select window_start, max_tokens, reserved_tokens, max_cost_micros, reserved_cost_micros
+      select window_start, max_tokens, reserved_tokens, max_cost_micros, reserved_cost_micros, spent_tokens, spent_cost_micros
       from project_budgets
       where project_id = ${projectId} and window_start <= ${p.now} and ${p.now} < window_end
       for update`;
     if (!budget) continue; // không có ngân sách thì fail closed
+    const tokens = p.maxTokensAttempt ?? attemptTokenCap(c.agent_role as AgentRole);
     if (
-      Number(budget.reserved_tokens) + p.maxTokensAttempt > Number(budget.max_tokens) ||
-      Number(budget.reserved_cost_micros) + p.maxCostMicrosAttempt > Number(budget.max_cost_micros)
+      Number(budget.reserved_tokens) + Number(budget.spent_tokens) + tokens > Number(budget.max_tokens) ||
+      Number(budget.reserved_cost_micros) + Number(budget.spent_cost_micros) + p.maxCostMicrosAttempt >
+        Number(budget.max_cost_micros)
     ) {
       continue;
     }
 
-    return commitClaim(tx, p, projectId, c, budget.window_start);
+    return commitClaim(tx, p, projectId, c, budget.window_start, tokens);
   }
   return null;
 }
@@ -219,6 +226,7 @@ async function commitClaim(
   projectId: string,
   c: { id: string; revision: number; input_id: string },
   windowStart: Date,
+  tokens: number,
 ): Promise<ClaimResult> {
   const attemptId = crypto.randomUUID();
   const ttl = p.leaseTtlSeconds ?? DEFAULT_LEASE_TTL_SECONDS;
@@ -246,14 +254,14 @@ async function commitClaim(
     values (${attemptId}, ${projectId}, ${c.id}, ${p.workerId}, ${generation}, ${p.workerEpoch})`;
   await tx`
     insert into budget_reservations (attempt_id, project_id, task_id, budget_window_start, max_tokens, max_cost_micros, status)
-    values (${attemptId}, ${projectId}, ${c.id}, ${windowStart}, ${p.maxTokensAttempt}, ${p.maxCostMicrosAttempt}, 'reserved')`;
+    values (${attemptId}, ${projectId}, ${c.id}, ${windowStart}, ${tokens}, ${p.maxCostMicrosAttempt}, 'reserved')`;
 
   // Bước 11: counter (đã khóa ở các bước trên).
   await tx`update global_capacity set active_count = active_count + 1 where id = 1`;
   await tx`update workers set active_count = active_count + 1 where id = ${p.workerId}`;
   await tx`update projects set active_count = active_count + 1, last_claimed_at = ${p.now} where id = ${projectId}`;
   await tx`
-    update project_budgets set reserved_tokens = reserved_tokens + ${p.maxTokensAttempt},
+    update project_budgets set reserved_tokens = reserved_tokens + ${tokens},
                                reserved_cost_micros = reserved_cost_micros + ${p.maxCostMicrosAttempt}
     where project_id = ${projectId} and window_start = ${windowStart}`;
 

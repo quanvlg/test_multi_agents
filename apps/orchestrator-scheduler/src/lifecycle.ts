@@ -127,7 +127,15 @@ async function releaseSlot(tx: Tx, f: Fence, reason: string): Promise<boolean> {
   return true;
 }
 
-/** Quyết toán hoặc hoàn trả budget của attempt (khóa theo §6.1 bước 6). */
+/** Actor hệ thống cho audit do scheduler tự ghi. */
+const SYSTEM_ACTOR = '00000000-0000-0000-0000-000000000000';
+
+/**
+ * Quyết toán hoặc hoàn trả budget của attempt (khóa theo §6.1 bước 6).
+ * Hoàn trả phần giữ chỗ luôn. Khi quyết toán: chi tiêu được cộng nhưng không vượt phần còn lại của cửa sổ
+ * (để không vi phạm ràng buộc DB). Nếu usage vượt phần giữ chỗ của attempt thì project bị tạm dừng
+ * (status = paused) để chờ xem xét, và ghi audit.
+ */
 async function settleBudget(
   tx: Tx,
   attemptId: string,
@@ -139,16 +147,55 @@ async function settleBudget(
     select budget_window_start, max_tokens, max_cost_micros from budget_reservations
     where attempt_id = ${attemptId} and status = 'reserved' for update`;
   if (!r) return;
+  const usedTokens = status === 'settled' ? (used?.tokens ?? 0) : 0;
+  const usedCost = status === 'settled' ? (used?.costMicros ?? 0) : 0;
+  const reservedTokens = Number(r.max_tokens);
+  const reservedCost = Number(r.max_cost_micros);
+
   await tx`
     update budget_reservations set status = ${status},
-      settled_tokens = ${status === 'settled' ? (used?.tokens ?? 0) : null},
-      settled_cost_micros = ${status === 'settled' ? (used?.costMicros ?? 0) : null},
+      settled_tokens = ${status === 'settled' ? usedTokens : null},
+      settled_cost_micros = ${status === 'settled' ? usedCost : null},
       updated_at = clock_timestamp()
     where attempt_id = ${attemptId}`;
   await tx`
-    update project_budgets set reserved_tokens = reserved_tokens - ${Number(r.max_tokens)},
-                               reserved_cost_micros = reserved_cost_micros - ${Number(r.max_cost_micros)}
+    update project_budgets set reserved_tokens = reserved_tokens - ${reservedTokens},
+                               reserved_cost_micros = reserved_cost_micros - ${reservedCost}
     where project_id = ${projectId} and window_start = ${r.budget_window_start}`;
+  if (status !== 'settled') return;
+
+  // Chi tiêu chỉ được cộng trong phần còn lại của cửa sổ (reserved + spent ≤ max).
+  const [b] = await tx<
+    {
+      max_tokens: string;
+      reserved_tokens: string;
+      spent_tokens: string;
+      max_cost_micros: string;
+      reserved_cost_micros: string;
+      spent_cost_micros: string;
+    }[]
+  >`
+    select max_tokens, reserved_tokens, spent_tokens, max_cost_micros, reserved_cost_micros, spent_cost_micros
+    from project_budgets where project_id = ${projectId} and window_start = ${r.budget_window_start} for update`;
+  if (!b) return;
+  const roomTokens = Math.max(0, Number(b.max_tokens) - Number(b.reserved_tokens) - Number(b.spent_tokens));
+  const roomCost = Math.max(
+    0,
+    Number(b.max_cost_micros) - Number(b.reserved_cost_micros) - Number(b.spent_cost_micros),
+  );
+  const addTokens = Math.min(usedTokens, roomTokens);
+  const addCost = Math.min(usedCost, roomCost);
+  await tx`
+    update project_budgets set spent_tokens = spent_tokens + ${addTokens}, spent_cost_micros = spent_cost_micros + ${addCost}
+    where project_id = ${projectId} and window_start = ${r.budget_window_start}`;
+
+  if (usedTokens > reservedTokens || usedCost > reservedCost) {
+    await tx`update projects set status = 'paused' where id = ${projectId}`;
+    await tx`
+      insert into audit_logs (id, project_id, actor_id, actor_role, action, resource_type, resource_id, correlation_id, details)
+      values (${crypto.randomUUID()}, ${projectId}, ${SYSTEM_ACTOR}, 'scheduler', 'budget_overrun', 'project', ${projectId}, ${attemptId},
+              ${tx.json({ attemptId, usedTokens, reservedTokens, usedCost, reservedCost, addedCost: addCost })})`;
+  }
 }
 
 /** Chuyển trạng thái task theo FSM, tăng state_version và ghi sự kiện + outbox cùng transaction. */

@@ -1,5 +1,31 @@
 # Nhật ký thay đổi
 
+## 2026-11-21 - Phase 1b, bước 11: vượt ngân sách và trần token theo vai trò
+- Owner quyết định: vượt ngân sách attempt thì khóa project đến khi xem xét; trần token theo bảng vai trò agent.
+- `packages/domain/src/agent-roles.ts`: bảng trần theo vai trò, giữ chỗ theo cận trên.
+- Migration `20261121040000_agent_role.sql`: cột `tasks.agent_role` (mặc định coder).
+- Claim: trần token lấy theo vai trò; tham số `maxTokensAttempt` thành ghi đè tùy chọn.
+- Quyết toán: usage vượt phần giữ chỗ attempt thì project status = paused và ghi audit `budget_overrun`. Chi tiêu chỉ cộng trong phần còn lại của cửa sổ.
+- Test: 7/7 ngân sách (thêm vượt ngân sách, trần vượt cửa sổ, trần theo vai trò). Tổng: 93/93 tích hợp, 11/11 đồng thời, npm run check đạt.
+- Lỗi test đã sửa: test dùng attempt để tạo chi tiêu nên tự kích hoạt tạm dừng; nay đặt chi tiêu trực tiếp. Fixture còn ghi đè trần token nên trần theo vai trò không áp dụng; đã bỏ.
+- Còn mở: trần token ngày (hiện chỉ có USD).
+
+## 2026-11-21 - Phase 1b, bước 10: ngân sách ngày 2 USD cộng dồn
+- Chủ sở hữu xác nhận trần ngày 2 USD (cộng dồn qua attempt). Trần attempt 0,25 USD giữ nguyên.
+- Migration `20261121030000_budget_spent.sql`: thêm `spent_tokens`, `spent_cost_micros` vào `project_budgets`; ràng buộc DB `reserved + spent ≤ max`.
+- Claim kiểm trần có tính chi tiêu đã quyết toán. Quyết toán cộng chi tiêu thực tế và trả phần giữ chỗ.
+- 4 test trong `test/budget.int.test.ts`. Kết quả: 90/90 tích hợp; 11/11 đồng thời; npm run check đạt.
+- Lỗi trong test đã sửa: helper cũ đưa task thứ hai về draft nên test chặn đạt một cách tầm thường. Thêm khẳng định task còn ready.
+- Còn mở: usage thực tế có thể vượt trần attempt (provider vượt giới hạn); hiện chưa chặn ở quyết toán, cần quyết định.
+
+## 2026-11-21 - Phase 1b, bước 9: vai trò DB
+- Migration `20261121020000_db_roles.sql`: vai trò NOLOGIN `migrator` (sở hữu mọi bảng), `app_rw`, `retention_job`.
+- app_rw: SELECT/INSERT/UPDATE; bỏ UPDATE trên 7 bảng append-only; không DELETE, TRUNCATE, ALTER, CREATE.
+- retention_job: SELECT và DELETE trên outbox_events và artifacts; RLS giới hạn dòng (delivered, không legal_hold).
+- 9 test quyền (`test/db-roles.int.test.ts`) chuyển vai trò bằng SET LOCAL ROLE.
+- Phát hiện khi viết down: vai trò là đối tượng cấp cụm, không xóa được khi database khác còn dùng. Down chỉ hoàn tác quyền trong database hiện tại.
+- Kết quả: 86/86 test tích hợp; 11/11 test đồng thời; npm run check đạt; down rồi up đã thử thành công trên platform_conc.
+
 ## 2026-11-21 - Phase 1b, bước 8: mock Worker và kịch bản giao thức
 - `renewLease` (heartbeat, lease 90 giây) và `retryDue` (retry_wait → ready) trong `lifecycle.ts`.
 - `test/harness/mock-worker.ts`: giả lập Worker qua các thao tác control plane, đồng hồ tiêm vào.
