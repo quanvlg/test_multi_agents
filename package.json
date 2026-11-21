@@ -18,7 +18,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "audit": "npm audit --audit-level=high",
-    "test:concurrency": "vitest run .conc.test"
+    "test:concurrency": "vitest run .conc.test --no-file-parallelism"
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",

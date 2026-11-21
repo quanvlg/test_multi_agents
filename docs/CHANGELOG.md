@@ -1,5 +1,14 @@
 # Nhật ký thay đổi
 
+## 2026-11-21 - Phase 1b, bước 8: mock Worker và kịch bản giao thức
+- `renewLease` (heartbeat, lease 90 giây) và `retryDue` (retry_wait → ready) trong `lifecycle.ts`.
+- `test/harness/mock-worker.ts`: giả lập Worker qua các thao tác control plane, đồng hồ tiêm vào.
+- `test/committed-fixtures.ts`: tách fixture commit dùng chung cho test đồng thời và test giao thức.
+- `test/worker-protocol.conc.test.ts`: 6 kịch bản (zombie, quarantine, epoch, hủy với Proof-of-Stop, heartbeat sau hết hạn, đường đi bình thường).
+- `test:concurrency` chạy tuần tự (`--no-file-parallelism`): hai file cùng TRUNCATE một database gây deadlock khi chạy song song.
+- Kết quả: 11/11 test trên platform_conc (2 lần liên tiếp); 77/77 test tích hợp; `npm run check` đạt.
+- Giới hạn: mô phỏng trong tiến trình, chưa có kênh HTTP và lỗi mạng thật.
+
 ## 2026-11-21 - Phase 1b, bước 7: test đồng thời và sửa deadlock
 - Thêm `src/dag.ts` (thêm cạnh phụ thuộc, khóa project trước khi kiểm chu trình) và `test/concurrency.conc.test.ts`: T01, T02, T03, T06, T50.
 - Chạy trên database riêng `platform_conc` (dữ liệu commit thật; script `npm run test:concurrency`).

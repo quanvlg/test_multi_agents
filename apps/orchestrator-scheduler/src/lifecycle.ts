@@ -154,7 +154,7 @@ async function settleBudget(
 /** Chuyển trạng thái task theo FSM, tăng state_version và ghi sự kiện + outbox cùng transaction. */
 async function moveTask(
   tx: Tx,
-  f: Fence,
+  f: { projectId: string; taskId: string },
   from: TaskStatus,
   command: string,
   now: Date,
@@ -340,5 +340,28 @@ export async function revokeAttempt(tx: Tx, f: Fence, now: Date): Promise<OpResu
   await tx`update task_leases set state = 'revoked' where attempt_id = ${f.attemptId}`;
   await releaseSlot(tx, f, 'revoke');
   await settleBudget(tx, f.attemptId, f.projectId, 'released');
+  return { kind: 'ok' };
+}
+
+/** Heartbeat của worker (§7.1): gia hạn lease TTL 90 giây. Lease đã hết hạn thì không gia hạn được. */
+export const LEASE_TTL_MS = 90_000;
+
+export async function renewLease(tx: Tx, f: Fence, now: Date): Promise<OpResult> {
+  const l = await lockScope(tx, f);
+  const check = checkFence(l, f, now);
+  if (check !== 'ok') return { kind: 'fence', reason: check };
+  await tx`update task_leases set expires_at = ${new Date(now.getTime() + LEASE_TTL_MS)} where attempt_id = ${f.attemptId}`;
+  return { kind: 'ok' };
+}
+
+/** retry_due (§5.1): retry_wait → ready khi đã qua backoff. Task được claim lại với generation mới. */
+export async function retryDue(tx: Tx, projectId: string, taskId: string, now: Date): Promise<OpResult> {
+  const [t] = await tx<{ status: TaskStatus; next_retry_at: Date | null }[]>`
+    select status, next_retry_at from tasks where project_id = ${projectId} and id = ${taskId} for update`;
+  if (!t || t.status !== 'retry_wait')
+    return { kind: 'invalid_state', detail: `task không ở retry_wait: ${t?.status ?? 'thiếu'}` };
+  if (!t.next_retry_at || t.next_retry_at > now) return { kind: 'invalid_state', detail: 'chưa đến hạn retry' };
+  await moveTask(tx, { projectId, taskId }, 'retry_wait', 'retry_due', now, {});
+  await tx`update tasks set ready_at = ${now} where project_id = ${projectId} and id = ${taskId}`;
   return { kind: 'ok' };
 }
