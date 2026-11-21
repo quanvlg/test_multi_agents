@@ -1,5 +1,12 @@
 # Nhật ký thay đổi
 
+## 2026-11-21 - Phase 1b, bước 7: test đồng thời và sửa deadlock
+- Thêm `src/dag.ts` (thêm cạnh phụ thuộc, khóa project trước khi kiểm chu trình) và `test/concurrency.conc.test.ts`: T01, T02, T03, T06, T50.
+- Chạy trên database riêng `platform_conc` (dữ liệu commit thật; script `npm run test:concurrency`).
+- **Deadlock 40P01 thật** (T50): `expireLease` khóa `task_leases` trước `global_capacity`, đảo lock order §6.1. Đã sửa: chỉ đọc ứng viên không khóa, rồi khóa theo đúng thứ tự và kiểm lại. Sau sửa, 3/3 lần chạy T50 không có deadlock.
+- **Lỗi logic thật** (T50): lease hết hạn lúc task ở `cancel_requested` làm FSM từ chối. Đã sửa theo §5.2/§7.3: lease chuyển expired, giữ slot và task tới khi có Proof-of-Stop; `confirmCancel` chấp nhận lease hết hạn khi có bằng chứng.
+- Kết quả: 5/5 test đồng thời đạt; 77/77 test tích hợp; `npm run check` đạt.
+
 ## 2026-11-21 - Phase 1b, bước 6: idempotency, AuthZ, retention
 - `src/idempotency.ts`: giữ chỗ key cùng transaction, lưu kết quả 2xx, gỡ key khi lỗi nghiệp vụ.
 - `src/operations.ts`: handoff có idempotency (T09: retry không tạo handoff thứ hai).

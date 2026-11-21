@@ -239,11 +239,14 @@ export async function expireLease(
   taskId: string,
   now: Date,
   retryBackoffMs = 60_000,
-): Promise<{ kind: 'expired'; next: 'retry_wait' | 'blocked'; quarantined: boolean } | { kind: 'none' }> {
+): Promise<
+  { kind: 'expired'; next: 'retry_wait' | 'blocked' | 'cancel_pending'; quarantined: boolean } | { kind: 'none' }
+> {
+  // Tìm ứng viên KHÔNG khóa: khóa lease trước global_capacity sẽ đảo lock order §6.1 và gây deadlock
+  // (đã phát hiện bởi T50). Sau đó khóa theo đúng thứ tự trong lockScope và kiểm lại.
   const [lease] = await tx<{ attempt_id: string; worker_id: string; generation: string; control_epoch: string }[]>`
     select l.attempt_id, l.worker_id, l.generation, l.control_epoch from task_leases l
-    where l.project_id = ${projectId} and l.task_id = ${taskId} and l.state = 'active' and l.expires_at <= ${now}
-    for update`;
+    where l.project_id = ${projectId} and l.task_id = ${taskId} and l.state = 'active' and l.expires_at <= ${now}`;
   if (!lease) return { kind: 'none' };
   const f: Fence = {
     projectId,
@@ -255,14 +258,24 @@ export async function expireLease(
   };
   const l = await lockScope(tx, f);
   if (!l.task || !l.att) return { kind: 'none' };
+  // Kiểm lại sau khi khóa: lease có thể đã được giải phóng bởi thao tác khác.
+  if (!l.lease || l.lease.state !== 'active' || l.lease.expires_at > now) return { kind: 'none' };
+
+  // Process còn sống hoặc không rõ → quarantine worker, không nhận task mới (§5.2).
+  const quarantined = l.att.process_state === 'alive' || l.att.process_state === 'unknown';
+
+  if (l.task.status === 'cancel_requested') {
+    // Đang hủy: lease hết hạn nhưng GIỮ slot và task cho tới khi có Proof-of-Stop (§5.2, §7.3, T11).
+    await tx`update task_leases set state = 'expired' where attempt_id = ${f.attemptId}`;
+    if (quarantined) await tx`update workers set status = 'quarantined' where id = ${f.workerId}`;
+    return { kind: 'expired', next: 'cancel_pending', quarantined };
+  }
+  if (l.task.status !== 'executing') return { kind: 'none' };
 
   await tx`update task_leases set state = 'expired' where attempt_id = ${f.attemptId}`;
   await tx`update task_attempts set state = 'expired', ended_at = ${now} where id = ${f.attemptId}`;
   await releaseSlot(tx, f, 'expiry');
   await settleBudget(tx, f.attemptId, projectId, 'released');
-
-  // Process còn sống hoặc không rõ → quarantine worker, không nhận task mới (§5.2).
-  const quarantined = l.att.process_state === 'alive' || l.att.process_state === 'unknown';
   if (quarantined) await tx`update workers set status = 'quarantined' where id = ${f.workerId}`;
 
   const retryable = l.task.attempt_count < l.task.max_attempts;
@@ -294,7 +307,15 @@ export async function requestCancel(tx: Tx, f: Fence, now: Date): Promise<OpResu
 export async function confirmCancel(tx: Tx, f: Fence, stopProofRef: string | null, now: Date): Promise<OpResult> {
   if (!stopProofRef) return { kind: 'invalid_state', detail: 'thiếu Proof-of-Stop' };
   const l = await lockScope(tx, f);
-  const check = checkFence(l, f, now);
+  // Proof-of-Stop là bằng chứng có thẩm quyền (§7.3): chấp nhận cả khi lease đã hết hạn lúc đang hủy.
+  const raw = checkFence(l, f, now);
+  const cancelingExpired =
+    raw === 'expired' &&
+    l.task?.status === 'cancel_requested' &&
+    l.lease?.state === 'expired' &&
+    l.att !== undefined &&
+    !TERMINAL.includes(l.att.state);
+  const check: FenceCheck = cancelingExpired ? 'ok' : raw;
   if (check !== 'ok') return { kind: 'fence', reason: check };
   if (!l.task || l.task.status !== 'cancel_requested') {
     return { kind: 'invalid_state', detail: `task không ở cancel_requested: ${l.task?.status ?? 'thiếu'}` };

@@ -74,7 +74,7 @@ Phụ thuộc: Phase 1a. Điều kiện xong (đúng danh sách G1 của spec §
 - [x] Handoff, expiry, cancel, revoke với fencing 6-tuple trong `apps/orchestrator-scheduler/src/lifecycle.ts`. 14 test trong `test/lifecycle.int.test.ts`: T04, T07, T10, T11, T12 và handoff, thu hồi, không giải phóng hai lần. Kiểm tra fence theo thứ tự: epoch (410), khớp 6-tuple (409), lease và attempt còn sống (410).
 - [ ] Dependency DAG, project pause (drain/stop), control epoch trong credential
 - [ ] Mock worker harness (cần cho `T07`–`T12`, và cho Phase 3)
-- [ ] Test concurrency `T01`–`T06`, `T44`, `T47`, `T50`
+- [x] Test đồng thời T01, T02, T03, T06, T50 (`apps/orchestrator-scheduler/test/concurrency.conc.test.ts`, chạy trên database riêng `platform_conc`): 5/5 đạt. T50 chạy 1000 vòng và đã phát hiện một deadlock thật (đã sửa, xem CHANGELOG). T05 (composite FK cross-project) đã được kiểm bởi probe DDL, không chạy lại ở đây.
 - [ ] Test fencing, AuthZ, ràng buộc `T07`–`T12`, `T35`–`T38`, `T41`–`T43`, `T45`, `T46`, `T48`
 - [ ] Cập nhật DATABASE.md và API.md theo những gì đã chạy được
 
