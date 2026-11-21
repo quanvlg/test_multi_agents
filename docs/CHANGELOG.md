@@ -1,5 +1,11 @@
 # Nhật ký thay đổi
 
+## 2026-11-21 - Phase 1b, bước 12: cấu hình ngân sách và mở lại project
+- Cấu hình: `DAILY_COST_CAP_USD` (mặc định 2), `ATTEMPT_COST_CAP_USD` (mặc định 0,25), `DAILY_TOKEN_CAP` (không đặt = không giới hạn token).
+- `src/budget-window.ts`: mở cửa sổ ngân sách theo UTC, idempotent.
+- `src/project-admin.ts`: mở lại project tạm dừng, chỉ Owner, bắt buộc lý do, ghi audit.
+- Test: cửa sổ ngân sách, mở lại (Boss và người ngoài bị từ chối), cấu hình mặc định. Tích hợp 97/97; đồng thời 11/11; npm run check đạt.
+
 ## 2026-11-21 - Phase 1b, bước 11: vượt ngân sách và trần token theo vai trò
 - Owner quyết định: vượt ngân sách attempt thì khóa project đến khi xem xét; trần token theo bảng vai trò agent.
 - `packages/domain/src/agent-roles.ts`: bảng trần theo vai trò, giữ chỗ theo cận trên.

@@ -29,7 +29,8 @@ Chốt các quyết định chặn G0, chuẩn bị repo và hạ tầng. Điề
 - [x] D16 giai đoạn test: trần ngày 2 USD cộng dồn (migration `20261121030000_budget_spent.sql`, test `test/budget.int.test.ts`), trần attempt 0,25 USD
 - [x] Số token tối đa theo attempt theo vai trò agent (Owner duyệt): planner 8k–16k, architect 12k–20k, coder 8k–16k, reviewer 6k–12k, tester 4k–8k, debugger 8k–16k. Giữ chỗ theo cận trên. Migration `20261121040000_agent_role.sql`.
 - [x] Usage vượt trần attempt: quyết toán tạm dừng project (status paused) và ghi audit `budget_overrun`; chờ Owner xem xét rồi mới mở lại. Chi tiêu chỉ cộng trong phần còn lại của cửa sổ.
-- [ ] Trần token ngày (hiện chưa có; chỉ có trần USD ngày 2 USD)
+- [x] Trần token ngày: không đặt (Owner), nhưng cấu hình được qua `DAILY_TOKEN_CAP`. Trần USD ngày 2 USD và trần attempt 0,25 USD là mặc định trong cấu hình.
+- [x] Mở lại project vượt ngân sách: chỉ Owner (quyền approve_risk), bắt buộc có lý do, ghi audit `project_resumed` (`src/project-admin.ts`).
 - [ ] CHỜ Owner: D06 đích backup off-host (backup hiện trên cùng Debian, chưa đạt)
 - [x] Đã đẩy commit đầu tiên `1a31b86` lên `origin/main`
 - [ ] BLOCKED: branch protection cho `main`. GitHub trả 403: repo private trên gói hiện tại không hỗ trợ. Chọn: nâng lên GitHub Pro, hoặc đổi sang public, hoặc chấp nhận không có protection và dựa vào quy trình PR + CODEOWNERS

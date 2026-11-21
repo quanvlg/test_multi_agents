@@ -30,4 +30,12 @@ describe('loadConfig (DEP-02)', () => {
     expect(() => loadConfig({ ...valid, WORKER_OS_TYPE: 'freebsd' })).toThrow(ConfigError);
     expect(loadConfig({ ...valid, WORKER_OS_TYPE: 'macos' }).WORKER_OS_TYPE).toBe('macos');
   });
+
+  it('trần ngày 2 USD và trần attempt 0,25 USD là mặc định; trần token ngày không đặt là không giới hạn', () => {
+    const c = loadConfig(valid);
+    expect(c.DAILY_COST_CAP_USD).toBe(2);
+    expect(c.ATTEMPT_COST_CAP_USD).toBe(0.25);
+    expect(c.DAILY_TOKEN_CAP).toBeUndefined();
+    expect(loadConfig({ ...valid, DAILY_TOKEN_CAP: '5000' }).DAILY_TOKEN_CAP).toBe(5000);
+  });
 });
