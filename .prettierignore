@@ -1,0 +1,10 @@
+# Tài liệu do Owner và web master quản lý; không format tự động.
+docs/
+*.md
+site/
+node_modules/
+package-lock.json
+contracts/
+tools/
+infrastructure/
+docker-compose.web-master.yml

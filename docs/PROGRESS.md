@@ -1,0 +1,166 @@
+# Kế hoạch và tiến độ
+
+Mỗi phase là một mục `## Phase ...`. Dòng comment đặt trạng thái: `status` = todo | in-progress | done | blocked. Task là các dòng `- [ ]` / `- [x]`. Phần trăm tiến độ tính tự động.
+
+Các phase bám theo cổng G0–G5 của spec §13. Điều kiện xong của mỗi phase là danh sách test ID của gate tương ứng, không phải số task đã tick. Chưa có code ứng dụng; mọi việc triển khai chờ Owner duyệt (xem trang Đề xuất & quyết định).
+
+Sơ đồ phụ thuộc và rủi ro chính ở cuối trang.
+
+## Phase 0 - Quyết định và chuẩn bị (G0)
+<!-- status=in-progress start=2026-11-21 end= owner= -->
+Chốt các quyết định chặn G0, chuẩn bị repo và hạ tầng. Điều kiện xong: mọi quyết định "Chặn G0" có giá trị; Owner duyệt kế hoạch; hạ tầng ở mục cuối sẵn sàng hoặc có ngày dự kiến.
+
+- [x] Dựng web master và bộ tài liệu `docs/`
+- [x] Tóm tắt spec v2.9 vào DESIGN, DATABASE, API, RUNBOOK
+- [x] Viết CLAUDE.md và `docs/AGENTS.md` tinh chỉnh từ `AGENTS-master0.md`
+- [x] Đề xuất và được duyệt mở rộng Worker sang macOS và Linux (D21–D23, 2026-11-21)
+- [x] Được duyệt định nghĩa lại G0 (D24, 2026-11-21)
+- [x] Nạp DDL §6.4 vào PostgreSQL 17.12: 31 bảng, 8 trigger, không lỗi (chỉ nạp schema, chưa chạy probe)
+- [x] Owner duyệt kế hoạch và yêu cầu bắt đầu Phase 0 và 1a (2026-11-21)
+- [x] Cập nhật spec thành v2.10 (`multi_agent_coding_platform_v2_10_specification.md`); v2.9 giữ nguyên
+- [x] Tách ADR-01..08 của spec, thêm ADR-09 (stack) và ADR-10 (Worker đa OS) vào `docs/adr/`
+- [x] `git init` (chưa commit, chưa có remote)
+- [x] Chốt D02, D03, D05, D07, D08, D10–D15, D17–D20 (chi tiết và trạng thái trong `docs/adr/0011-quyet-dinh-chan-g0.md`)
+- [x] Chốt D01 (Claude Code 2.1.326), D03 (Tailscale), D04 (GitHub `quanvlg/multi-agent-coding`, private)
+- [x] Máy Windows `pci3` có trong tailnet (xác nhận từ Owner)
+- [ ] CHỜ Owner: D09 (2–3 repo pilot) — chặn G5
+- [ ] CHỜ Owner: D16 trần theo attempt và số token (trần ngày đã chốt: 1 USD) — chặn G5
+- [ ] CHỜ Owner: D06 đích backup off-host (backup hiện trên cùng Debian, chưa đạt)
+- [ ] Branch protection cho `main` (cần thiết lập trên GitHub)
+- [ ] Cài Worker Windows trên `pci3` và chạy T13–T17 (G2)
+- [ ] Cài reverse proxy TLS nội bộ trên Debian theo D03
+
+## Phase 1a - Khung repo và tooling
+<!-- status=in-progress start=2026-11-21 end= owner= -->
+Phụ thuộc: stack đã duyệt (ADR-09). Điều kiện xong: `npm run check` xanh; ít nhất một test chạy trên PostgreSQL 17 xanh; ranh giới kiến trúc được cưỡng chế và đã được kiểm bằng vi phạm có chủ đích.
+
+- [x] Cấu trúc: `apps/orchestrator-api`, `apps/orchestrator-scheduler`, `apps/worker-supervisor`, `apps/boss-mcp`, `packages/domain`, `packages/platform` (một package npm, path alias `@mac/*`; không dùng npm workspaces)
+- [x] TypeScript strict, `.nvmrc` (26), lockfile, `.gitattributes`, `.editorconfig`
+- [x] Lint (ESLint + typescript-eslint strict), typecheck, unit test (Vitest), một lệnh `npm run check`
+- [x] Kiến trúc: dependency-cruiser cưỡng chế 4 rule (domain thuần, không import chéo app, adapter OS chỉ qua composition root, platform không phụ thuộc app); đã kiểm bằng vi phạm có chủ đích
+- [x] Docker Compose dev: PostgreSQL 17 (`docker-compose.dev.yml`, cổng 55432)
+- [x] Config module validate env khi khởi động, không in giá trị khi lỗi; `.env.example`
+- [x] Logger JSON (pino) với redaction credential và Authorization
+- [x] `/healthz` và `/readyz` cho API và scheduler; readiness scheduler = false tới khi reconcile xong
+- [x] Port cơ chế Worker `WorkerIsolationPort` với adapter windows, macos (chỉ `isolated-vm`, D22), linux; chưa hiện thực đều fail closed
+- [x] Test tích hợp PostgreSQL 17.12 (`npm run test:integration`) xanh cục bộ
+- [x] `contracts/openapi.yaml`: 4 endpoint §9, error envelope, schema từ chối field lạ (đã kiểm cú pháp YAML; chưa validate schema bằng công cụ)
+- [x] CI: `.github/workflows/ci.yml` (chạy check, test tích hợp trên PG 17, gitleaks)
+- [ ] CI chưa chạy được vì chưa có remote; mới kiểm cục bộ
+- [x] Format: Prettier (`npm run format:check` nằm trong `npm run check`)
+- [x] SCA: `npm run audit` (high trở lên) chạy trong CI; hiện 0 lỗ hổng
+- [ ] Kiểm migration append-only trong CI (chưa có migration nào; thêm ở Phase 1b)
+- [ ] Trace ID tự động gắn vào log (OPS-02) và truyền `traceparent` (OPS-03): chưa làm
+- [ ] Entrypoint chạy được (`main.ts` cho API và scheduler, bước đóng gói): chưa làm, thuộc Phase 1b
+- [ ] Validate `contracts/openapi.yaml` bằng công cụ OpenAPI
+
+## Phase 1b - Dữ liệu và Control Plane (G1)
+<!-- status=todo start= end= owner= -->
+Phụ thuộc: Phase 1a. Điều kiện xong (đúng danh sách G1 của spec §13): `T01`–`T12`, `T35`–`T38`, `T41`–`T48`, `T50` xanh trên PostgreSQL 17.
+
+- [ ] Đưa DDL §6.4 vào `db/migrations/` (kèm `macos` nếu D21 được duyệt)
+- [ ] Viết lại 30 probe §6.5 thành test tự động (file gốc `probe_v29.sql` không có trong repo)
+- [ ] Vai trò DB `app_rw`, `retention_job`, `migrator` và test quyền
+- [ ] `packages/domain`: FSM task §5.1, FSM attempt §5.2, digest JCS RFC 8785
+- [ ] Idempotency key, AuthZ theo project, actor context từ credential
+- [ ] Atomic Claim §6.3 theo lock order §6.1
+- [ ] Handoff, expiry, cancel, revoke với fencing 6-tuple
+- [ ] Dependency DAG, project pause (drain/stop), control epoch trong credential
+- [ ] Mock worker harness (cần cho `T07`–`T12`, và cho Phase 3)
+- [ ] Test concurrency `T01`–`T06`, `T44`, `T47`, `T50`
+- [ ] Test fencing, AuthZ, ràng buộc `T07`–`T12`, `T35`–`T38`, `T41`–`T43`, `T45`, `T46`, `T48`
+- [ ] Cập nhật DATABASE.md và API.md theo những gì đã chạy được
+
+## Phase 2 - Worker Windows (G2, pilot)
+<!-- status=blocked start= end= owner= -->
+Phụ thuộc: Phase 1b và máy Windows thật (đang thiếu). Điều kiện xong: `T13`–`T17`, `T49` xanh trên Windows thật; `T39` 20/20 cho cặp `(windows, CLI đầu tiên)`.
+
+- [ ] Port `WorkerIsolationPort`, `EgressPort` và adapter `worker-windows` (WRK-01)
+- [ ] Windows Service user riêng; enrollment bằng bootstrap token; credential trong Credential Manager/DPAPI
+- [ ] Local journal nguyên tử; Proof-of-Stop bằng Job Object
+- [ ] Quét workspace: path traversal, symlink/junction, ADS, case-collision, protected paths
+- [ ] WFP block-all IPv4/IPv6; Local DNS/HTTP Broker; ghim IP chống DNS rebinding; fail-closed
+- [ ] OmniRoute Compatibility Gate 20 case (`T39`)
+- [ ] Test `T13`–`T17`, `T49` trên Windows thật; lưu bằng chứng vào `docs/evidence/windows/`
+
+## Phase 2b - Worker macOS (spike, rồi G2-macOS)
+<!-- status=todo start= end= owner= -->
+Phụ thuộc: D21, D22. Phần spike không cần control plane, nên làm được ngay sau Phase 0 trên máy macOS hiện có. Phần adapter cần Phase 1b. Điều kiện xong: kết quả spike được ghi lại; nếu bật macOS thì `T13`–`T17`, `T49`, `T14`, `T39` xanh trên macOS thật.
+
+- [ ] Spike 1: pf có lọc egress theo user trên phiên bản macOS mục tiêu không
+- [ ] Spike 2: cách chứng minh dừng hết process khi không có cgroup hoặc Job Object
+- [ ] Spike 3: Virtualization.framework (qua Tart hoặc tương đương): khởi động, snapshot, teardown
+- [ ] Ghi kết quả vào `docs/evidence/macos/` và cập nhật WORKER-OS
+- [ ] Adapter `worker-macos`: launchd user agent, Keychain, `isolated-vm`
+- [ ] Test `T13`–`T17`, `T49`, `T14`, `T39` trên macOS thật
+- [ ] Quyết định `trusted-host` trên macOS theo kết quả spike 1 và 2
+
+## Phase 2c - Worker Linux (G2-Linux)
+<!-- status=todo start= end= owner= -->
+Phụ thuộc: Phase 1b và D23. Điều kiện xong: `T13`–`T17`, `T49`, `T14`, `T39` xanh trên Linux thật.
+
+- [ ] Adapter `worker-linux`: systemd unit user riêng, `LoadCredentialEncrypted`/keyring
+- [ ] nftables theo cgroup v2 hoặc UID, IPv4 và IPv6
+- [ ] Proof-of-Stop: `cgroup.kill`, `cgroup.events populated 0`, kiểm `/proc`
+- [ ] `isolated-vm`: KVM hoặc Firecracker
+- [ ] Test trên Linux thật; lưu bằng chứng vào `docs/evidence/linux/`
+
+## Phase 3 - Bằng chứng, Approval và Git (G3)
+<!-- status=todo start= end= owner= -->
+Phụ thuộc: Phase 1b (dùng mock worker, không chờ Phase 2) và Git test repo. Điều kiện xong: `T18`–`T29` xanh trên Git provider thật.
+
+- [ ] Private Artifact Store: kiểm hash, size, provenance; quarantine khi lệch
+- [ ] Manifest JCS và `evidence_digest` (`T19`)
+- [ ] Approval Owner: endpoint quyết định, nonce một lần, invalidation khi subject đổi
+- [ ] Giao diện Owner: đăng nhập + MFA, CSRF, xem và duyệt approval request
+- [ ] Boss MCP Server: 22 tools, per-tool AuthZ, không SQL/shell/secret
+- [ ] Hoàn thiện contract pack: 25 operations, 79 JSON Schema, 22 MCP tools (spec §9, §14.1)
+- [ ] Integration Service: branch `agent/*`, PR có stable marker, merge provenance
+- [ ] Transactional outbox, `external_intent_key`, consumer dedupe
+- [ ] CI verifier E2 do Owner quản lý (D18)
+- [ ] Control Board và kênh cảnh báo (D10)
+
+## Phase 4 - Phục hồi và Vận hành (G4)
+<!-- status=todo start= end= owner= -->
+Phụ thuộc: Phase 2 và Phase 3. Điều kiện xong: `T30`–`T34` xanh; runbook RB-01..RB-05 đã diễn tập; RPO/RTO đo được.
+
+- [ ] Restore với `control_epoch` mới và `claims_enabled = false`
+- [ ] Test `T30`–`T34`
+- [ ] Diễn tập RB-01 đến RB-05, ghi kết quả vào RUNBOOK
+- [ ] Đo RPO/RTO thực tế (mục tiêu RPO ≤ 24h, RTO ≤ 4h)
+- [ ] Retention job theo spec §10.2
+
+## Phase 5 - Pilot (G5)
+<!-- status=todo start= end= owner= -->
+Phụ thuộc: Phase 4. Điều kiện xong: `T40` (30 task liên tiếp trên 2 repo), 100% audit/evidence coverage, 0 lỗi P0/P1 mở.
+
+- [ ] Cấu hình 2 repo pilot (D09) trên Worker Windows
+- [ ] Chạy 30 task liên tiếp (`T40`)
+- [ ] Rà soát audit và evidence coverage
+- [ ] Owner ký nghiệm thu G5
+- [ ] Quyết định bật macOS/Linux cho pilot mở rộng theo gate từng OS
+
+## Phụ thuộc và rủi ro
+
+**Phụ thuộc giữa các phase.** Đường găng là 0 → 1a → 1b → 3 → 4 → 5. Phase 2 (Windows) chỉ bị chặn bởi máy Windows thật, nên chạy song song với Phase 3. Phase 3 dùng mock worker để không phải chờ Phase 2.
+
+```mermaid
+flowchart LR
+  P0["Phase 0<br/>Quyết định (G0)"] --> P1a["Phase 1a<br/>Khung repo"]
+  P1a --> P1b["Phase 1b<br/>DB + Control Plane (G1)"]
+  P0 --> S["Phase 2b<br/>Spike macOS"]
+  P1b --> P2["Phase 2<br/>Worker Windows (G2)"]
+  P1b --> P3["Phase 3<br/>Evidence + Git (G3)"]
+  P1b --> P2c["Phase 2c<br/>Worker Linux"]
+  S --> P2b["Worker macOS"]
+  P1b --> P2b
+  P2 --> P4["Phase 4<br/>Phục hồi (G4)"]
+  P3 --> P4
+  P4 --> P5["Phase 5<br/>Pilot (G5)"]
+  HW["Máy Windows thật"] -.chặn.-> P2
+```
+
+**Rủi ro chính:**
+1. Không có máy Windows Worker thì G2 và G5 không thể đóng. Đây là phụ thuộc hạ tầng duy nhất nằm trên đường tới pilot.
+2. Thuật toán claim chưa từng được hiện thực (spec §14.1). Phase 1b là nơi phát hiện lỗi thiết kế muộn nhất có thể chấp nhận.
+3. macOS có thể không có cơ chế egress theo user và Proof-of-Stop tương đương. Spike sớm để biết trước khi đầu tư adapter.

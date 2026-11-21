@@ -1,0 +1,40 @@
+{
+  "name": "multi-agent-coding-platform",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "docs:build": "node tools/docs-builder/build.ts",
+    "docs:watch": "node tools/docs-builder/build.ts --watch",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint .",
+    "test": "vitest run --exclude '**/*.int.test.ts'",
+    "test:integration": "vitest run .int.test",
+    "arch": "depcruise --config .dependency-cruiser.cjs apps packages",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm run arch && npm test",
+    "check:all": "npm run check && npm run test:integration",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "audit": "npm audit --audit-level=high"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "@types/node": "^26.0.0",
+    "dependency-cruiser": "^16.0.0",
+    "eslint": "^9.0.0",
+    "markdown-it": "^15.0.3",
+    "mermaid": "^12.3.0",
+    "prettier": "^3.10.1",
+    "typescript": "^5.7.0",
+    "typescript-eslint": "^8.0.0",
+    "vitest": "^5.1.1"
+  },
+  "dependencies": {
+    "fastify": "^5.0.0",
+    "pino": "^9.0.0",
+    "postgres": "^3.4.0",
+    "zod": "^4.0.0"
+  }
+}

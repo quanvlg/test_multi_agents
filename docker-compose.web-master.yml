@@ -1,0 +1,24 @@
+# Web master: docs/*.md -> site/*.html. Dùng độc lập: docker compose -f docker-compose.web-master.yml up -d
+# hoặc gộp hai service dưới đây vào docker-compose.yml của dự án. Mở http://127.0.0.1:${WEB_MASTER_PORT:-8080}
+services:
+  docs-watch:
+    image: node:24-alpine
+    working_dir: /app
+    command: ["node", "tools/docs-builder/build.ts", "--watch"]
+    volumes:
+      - ./docs:/app/docs:ro
+      - ./tools:/app/tools:ro
+      - ./node_modules:/app/node_modules:ro
+      - ./package.json:/app/package.json:ro
+      - ./site:/app/site
+    logging: { driver: json-file, options: { max-size: "10m", max-file: "5" } }
+
+  docs:
+    image: nginx:1.27-alpine
+    depends_on: [docs-watch]
+    ports: ["127.0.0.1:${WEB_MASTER_PORT:-8080}:80"]
+    volumes:
+      - ./site:/usr/share/nginx/html:ro
+      - ./infrastructure/docs/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    healthcheck: { test: ["CMD", "wget", "-qO-", "http://127.0.0.1/healthz"], interval: 30s, timeout: 3s, retries: 3 }
+    logging: { driver: json-file, options: { max-size: "10m", max-file: "5" } }

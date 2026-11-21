@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{TITLE}}</title>
+    <link rel="stylesheet" href="assets/style.css" />
+  </head>
+  <body>
+    <header class="top">
+      <button id="menu" aria-label="Mở menu">☰</button>
+      <a class="brand" href="index.html">{{BRAND}} <small>Web master</small></a>
+      <div class="search">
+        <input id="q" type="search" placeholder="Tìm trong tài liệu..." aria-label="Tìm kiếm" />
+        <div id="results" hidden></div>
+      </div>
+      <button id="theme" aria-label="Đổi giao diện sáng/tối">◐</button>
+    </header>
+    <div class="shell">
+      <aside id="side">
+        <nav>{{NAV}}</nav>
+        {{TOC}}
+      </aside>
+      <main>
+        {{CONTENT}}
+        <footer>Sinh tự động từ <code>docs/*.md</code> · cập nhật {{BUILT}}</footer>
+      </main>
+    </div>
+    <script src="assets/mermaid.min.js"></script>
+    <script src="assets/app.js"></script>
+  </body>
+</html>

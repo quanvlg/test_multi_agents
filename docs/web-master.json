@@ -1,0 +1,12 @@
+{
+  "name": "Multi-Agent Coding Platform",
+  "logview": false,
+  "pages": [
+    { "md": "DATABASE.md", "html": "database.html", "label": "Cơ sở dữ liệu" },
+    { "md": "API.md", "html": "api.html", "label": "API" },
+    { "md": "CHANGELOG.md", "html": "changelog.html", "label": "Nhật ký thay đổi" },
+    { "md": "PROPOSALS.md", "html": "proposals.html", "label": "Đề xuất & quyết định" },
+    { "md": "WORKER-OS.md", "html": "worker-os.html", "label": "Worker đa nền tảng" },
+    { "md": "AGENTS.md", "html": "agents.html", "label": "Quy tắc kỹ thuật" }
+  ]
+}

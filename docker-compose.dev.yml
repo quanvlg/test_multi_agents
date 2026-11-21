@@ -1,0 +1,13 @@
+# PostgreSQL 17 cho phát triển và test tích hợp (MNT-07). Chỉ bind localhost.
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-devonly}
+      POSTGRES_DB: platform
+    ports: ['127.0.0.1:${PG_PORT:-55432}:5432']
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U app -d platform']
+      interval: 2s
+      retries: 30

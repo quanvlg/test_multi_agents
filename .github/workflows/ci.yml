@@ -1,0 +1,43 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: platform
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U app -d platform" --health-interval 2s --health-retries 30
+    env:
+      DATABASE_URL: postgres://app:ci-only@127.0.0.1:5432/platform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Format, lint, typecheck, kiến trúc, unit test
+        run: npm run check
+      - name: npm audit (chặn khi có lỗ hổng high trở lên, SEC-07)
+        run: npm run audit
+      - name: Test tích hợp trên PostgreSQL 17
+        run: npm run test:integration
+      - name: Secret scan
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

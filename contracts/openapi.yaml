@@ -1,0 +1,179 @@
+# OpenAPI 3.1 — 4 endpoint trọng yếu (spec v2.10 §9) + health. Nguồn: spec, không tự thêm endpoint.
+# Bộ đầy đủ (25 operations, 79 schema, 22 MCP tools) sẽ bổ sung ở Phase 3.
+openapi: 3.1.0
+info:
+  title: Multi-Agent Coding Platform — Orchestrator API
+  version: 0.1.0
+  description: "Hợp đồng wire cho luồng nhạy cảm. Mọi trường không khai báo bị từ chối (additionalProperties: false)."
+servers:
+  - url: https://orchestrator.internal
+paths:
+  /healthz:
+    get:
+      summary: Liveness, không kiểm tra dependency (OPS-04)
+      responses:
+        "200": { description: Process sống }
+  /readyz:
+    get:
+      summary: Readiness; 503 khi DB lỗi hoặc scheduler chưa reconcile xong
+      responses:
+        "200": { description: Sẵn sàng }
+        "503": { description: Chưa sẵn sàng, kèm tên check thất bại, không kèm chi tiết lỗi }
+  /v1/assignments/{attempt_id}/handoff:
+    post:
+      summary: Worker nộp handoff (spec §9)
+      parameters:
+        - { $ref: "#/components/parameters/AttemptId" }
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+        - { $ref: "#/components/parameters/CorrelationId" }
+      security: [{ workerBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/HandoffRequest" }
+      responses:
+        "200": { description: Handoff đã ghi (hoặc replay kết quả cũ) }
+        "409": { $ref: "#/components/responses/Error" }
+        "410": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/projects/{project_id}/tasks/{task_id}/reviews:
+    post:
+      summary: Boss gửi verdict review (spec §9)
+      parameters:
+        - { $ref: "#/components/parameters/ProjectId" }
+        - { $ref: "#/components/parameters/TaskId" }
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+        - { $ref: "#/components/parameters/CorrelationId" }
+      security: [{ bossBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReviewRequest" }
+      responses:
+        "200": { description: Verdict đã ghi }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/approval-requests/{approval_id}/decisions:
+    post:
+      summary: Owner quyết định approval. KHÔNG expose qua Boss MCP (spec §9, SEC-04)
+      parameters:
+        - { name: approval_id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+        - { $ref: "#/components/parameters/CorrelationId" }
+        - { name: X-CSRF-Token, in: header, required: true, schema: { type: string } }
+      security: [{ ownerSession: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApprovalDecisionRequest" }
+      responses:
+        "200": { description: Quyết định đã ghi (append-only) }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "410": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /v1/projects/{project_id}/tasks/{task_id}/integration:
+    post:
+      summary: Yêu cầu tích hợp (spec §9)
+      parameters:
+        - { $ref: "#/components/parameters/ProjectId" }
+        - { $ref: "#/components/parameters/TaskId" }
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+        - { $ref: "#/components/parameters/CorrelationId" }
+      security: [{ bearerAny: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/IntegrationRequest" }
+      responses:
+        "200": { description: Yêu cầu tích hợp đã xếp hàng }
+        "409": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+components:
+  securitySchemes:
+    workerBearer: { type: http, scheme: bearer }
+    bossBearer: { type: http, scheme: bearer }
+    bearerAny: { type: http, scheme: bearer }
+    ownerSession: { type: apiKey, in: cookie, name: session }
+  parameters:
+    AttemptId: { name: attempt_id, in: path, required: true, schema: { type: string, format: uuid } }
+    ProjectId: { name: project_id, in: path, required: true, schema: { type: string, format: uuid } }
+    TaskId: { name: task_id, in: path, required: true, schema: { type: string, format: uuid } }
+    IdempotencyKey: { name: Idempotency-Key, in: header, required: true, schema: { type: string, maxLength: 128 } }
+    CorrelationId: { name: X-Correlation-ID, in: header, required: true, schema: { type: string, maxLength: 128 } }
+  schemas:
+    Sha256Hex: { type: string, pattern: "^[0-9a-f]{64}$" }
+    Commit: { type: string, pattern: "^[0-9a-f]{40}([0-9a-f]{24})?$" }
+    Fence:
+      type: object
+      additionalProperties: false
+      required: [project_id, task_id, attempt_id, worker_id, generation, control_epoch]
+      properties:
+        project_id: { type: string, format: uuid }
+        task_id: { type: string, format: uuid }
+        attempt_id: { type: string, format: uuid }
+        worker_id: { type: string, format: uuid }
+        generation: { type: integer, minimum: 1 }
+        control_epoch: { type: string, format: uuid }
+    HandoffRequest:
+      type: object
+      additionalProperties: false
+      required: [fence, head_commit, base_commit, manifest_upload_id, artifact_refs]
+      properties:
+        fence: { $ref: "#/components/schemas/Fence" }
+        head_commit: { $ref: "#/components/schemas/Commit" }
+        base_commit: { $ref: "#/components/schemas/Commit" }
+        manifest_upload_id: { type: string, maxLength: 128 }
+        artifact_refs: { type: array, maxItems: 256, items: { type: string, maxLength: 256 } }
+    ReviewRequest:
+      type: object
+      additionalProperties: false
+      required: [handoff_id, expected_state_version, evidence_digest, verdict, reason]
+      properties:
+        handoff_id: { type: string, format: uuid }
+        expected_state_version: { type: integer, minimum: 0 }
+        evidence_digest: { $ref: "#/components/schemas/Sha256Hex" }
+        verdict: { type: string, enum: [approved, changes_requested] }
+        reason: { type: string, maxLength: 4000 }
+    ApprovalDecisionRequest:
+      type: object
+      additionalProperties: false
+      required: [nonce, subject_digest, decision, reason]
+      properties:
+        nonce: { type: string, minLength: 16, maxLength: 128 }
+        subject_digest: { $ref: "#/components/schemas/Sha256Hex" }
+        decision: { type: string, enum: [approved, rejected] }
+        reason: { type: string, maxLength: 4000 }
+    IntegrationRequest:
+      type: object
+      additionalProperties: false
+      required: [handoff_id, result_digest, expected_state_version, target_branch]
+      properties:
+        handoff_id: { type: string, format: uuid }
+        result_digest: { $ref: "#/components/schemas/Sha256Hex" }
+        expected_state_version: { type: integer, minimum: 0 }
+        target_branch: { type: string, maxLength: 255 }
+    Error:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message, trace_id]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            trace_id: { type: string }
+  responses:
+    Error:
+      description: Lỗi theo envelope chuẩn (OPS-05)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
