@@ -1,5 +1,31 @@
 # Nhật ký thay đổi
 
+## 2026-11-21 - Phase 1b, bước 4: thuật toán claim §6.3
+- `apps/orchestrator-scheduler/src/claim.ts`: claim 13 bước, idempotency, lock order §6.1, SKIP LOCKED, aging, kiểm rủi ro cao, ngân sách, trust mode, epoch.
+- Test: 18 test trong `apps/orchestrator-scheduler/test/claim.int.test.ts`, gồm T44, T46, T47, T48 và các điều kiện chặn.
+- Trạng thái: `npm run check` đạt; test tích hợp 56/56 đạt trên PostgreSQL 17.12.
+- Chưa làm: test đồng thời T02, T03 (bước 7), ánh xạ HTTP 200/204/410/503/409 (bước 6), lấy epoch từ credential thật.
+
+## 2026-11-21 - Phase 1b, bước 3: FSM và sửa lỗ hổng approval
+- Migration `20261121010000_approval_role_guard.sql`: trigger chặn quyết định có vai trò khác `required_role` (SQLSTATE 23514). Sửa probe không đạt ở bước 2.
+- `packages/domain`: FSM task (§5.1) và attempt (§5.2), test T38 bao phủ 196 cặp trạng thái. Giả định `claimed`/`starting` → `expired` được ghi rõ trong code, cần xác nhận.
+- Kết quả: 36/36 probe đạt; 34 unit test đạt; `npm run check` đạt.
+
+## 2026-11-21 - Phase 1b, bước 2: probe DDL
+- Thêm `packages/platform/test/db-probes.int.test.ts`: 36 probe, mỗi probe chạy trong transaction và ROLLBACK.
+- Kết quả trên PostgreSQL 17.12: 35 đạt, 1 không đạt.
+- Probe không đạt: Boss quyết định approval `execution_authorization`. DDL cho phép, khác với spec §6.5. Đây là lỗ hổng thật của thiết kế, chưa sửa vì cần Owner duyệt.
+- `npm run check` đạt sau khi format file test.
+
+## 2026-11-21 - Phase 1b, bước 1: lược đồ lõi
+- Thêm `db/migrations/20261121000000_core_schema.sql`: DDL §6.4 spec v2.10 (có `macos`), kèm phần down xóa theo thứ tự ngược.
+- Áp dụng lên PostgreSQL 17.12 (dev, cổng 55432): 31 bảng, 8 trigger. Rollback và áp dụng lại đều thành công.
+- Dùng dbmate 2.38.2 qua image Docker (chưa ghim digest).
+
+## 2026-11-21 - Repo pilot và ngân sách test
+- Tạo repo private `quanvlg/mac-pilot-app` (commit `c6bae44`): thư viện slugify tiếng Việt, 6 test, CI lint + test.
+- D16 giai đoạn test: trần ngày 2 USD, trần attempt 0,25 USD. Backup tạm trên host, ghi rõ không đạt RPO/RTO.
+
 ## 2026-11-21 - Owner cung cấp D01, D03, D04, D16 và hạ tầng
 - D01: Claude Code 2.1.326. D03: Tailscale (thay cho WireGuard đã đề xuất). D04: GitHub `quanvlg/multi-agent-coding` (private, trống).
 - D16: trần ngày 1 USD; trần theo attempt chưa có, tạm bằng 1 USD, chờ xác nhận.

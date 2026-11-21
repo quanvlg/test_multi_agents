@@ -17,14 +17,14 @@
 | D06 | Artifact store và backup | **CHỜ** | Artifact store trên Debian (đã chốt). Backup hiện đang nằm **trên cùng máy Debian** nên **chưa đạt** yêu cầu off-host của D06. Cần một đích backup khác máy. |
 | D07 | Trust mode pilot | **CHỐT** | `trusted-host` chỉ cho repo nội bộ được Owner tin cậy; cấm code không tin cậy ngoài `isolated-vm`. |
 | D08 | Đồng thời khởi điểm | **CHỐT** | 1 task/Worker; `global_capacity = 1`. Nâng khi bật nhiều Worker (xem PROPOSALS). |
-| D09 | Repo pilot | **CHỜ** | Cần tên 2–3 repo nội bộ rủi ro thấp/trung bình có test suite. |
+| D09 | Repo pilot | **CHỐT (giai đoạn test)** | Repo mới `quanvlg/mac-pilot-app` (private), thư viện nhỏ có test và CI. Repo thứ hai sẽ chọn sau. |
 | D10 | Kênh cảnh báo | **CHỐT một phần** | Control Board + webhook cho cảnh báo Critical. Telegram chưa chốt vì cần token bí mật. |
 | D11 | Xác thực Boss tách Owner | **CHỐT** | Boss MCP dùng token riêng; Owner dùng web session + MFA. |
 | D12 | Retention | **CHỐT** | Theo spec §10.2: audit 365 ngày, evidence 90 ngày, log 30 ngày. |
 | D13 | Egress broker và luật WFP/nftables | **CHỐT** | Local HTTP/DNS broker; block-all IPv4 và IPv6. |
 | D14 | Hiệu lực tuple tương thích | **CHỐT** | 30 ngày, hoặc vô hiệu ngay khi đổi version thành phần. |
 | D15 | Digest | **CHỐT** | JCS RFC 8785 cho mọi plan, result và approval. |
-| D16 | Trần ngân sách | **CHỐT một phần** | Trần ngày **1 USD/ngày**; cảnh báo 80% (0,80 USD), ngắt cứng 100%. Trần theo attempt chưa được Owner cung cấp; **giả định tạm** bằng 1 USD (bảo thủ), cần Owner xác nhận. Số token chưa có. |
+| D16 | Trần ngân sách | **CHỐT (giai đoạn test)** | Trần ngày **2 USD**; trần attempt **0,25 USD**; cảnh báo 80%, ngắt cứng 100%. Số token tối đa theo attempt chờ giá model đã chọn. Khi vận hành chính thức, cấu hình lại. |
 | D17 | RPO/RTO | **CHỐT** | RPO ≤ 24h, RTO ≤ 4h. |
 | D18 | CI verifier | **CHỐT** | Workflow E2 do Owner quản lý; Worker không sửa được `.github/workflows/**`. Cần thêm CODEOWNERS khi có remote. |
 | D19 | OS Worker pilot | **CHỐT** | Pilot G2–G5 chỉ Windows (theo v2.10). |
@@ -36,7 +36,7 @@
 |---|---|
 | VPN | Tailscale (theo D03). Máy Windows `pci3` đã có trong tailnet (xác nhận từ Owner, chưa kiểm từ máy phát triển). |
 | Máy Windows Worker | **CHỐT**: `pci3` (Tailscale). Chưa cài Worker. Chặn G2 cho đến khi có bằng chứng T13–T17. |
-| Remote Git | **CHỐT**: https://github.com/quanvlg/multi-agent-coding.git (private, đang trống, branch `main`). |
+| Remote Git | **CHỐT**: https://github.com/quanvlg/multi-agent-coding.git (private, branch `main`, đã push commit `1a31b86`). Branch protection **chưa bật được**: GitHub trả 403 cho repo private trên gói hiện tại. Cần nâng gói, đổi public, hoặc chấp nhận không có protection (D05 và D18 phụ thuộc vào protection). |
 | Backup | **CHỜ**: hiện trên cùng Debian với Docker; cần đích off-host (D06). |
 
 ## Hệ quả

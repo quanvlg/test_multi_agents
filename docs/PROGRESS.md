@@ -23,10 +23,13 @@ Chốt các quyết định chặn G0, chuẩn bị repo và hạ tầng. Điề
 - [x] Chốt D02, D03, D05, D07, D08, D10–D15, D17–D20 (chi tiết và trạng thái trong `docs/adr/0011-quyet-dinh-chan-g0.md`)
 - [x] Chốt D01 (Claude Code 2.1.326), D03 (Tailscale), D04 (GitHub `quanvlg/multi-agent-coding`, private)
 - [x] Máy Windows `pci3` có trong tailnet (xác nhận từ Owner)
-- [ ] CHỜ Owner: D09 (2–3 repo pilot) — chặn G5
-- [ ] CHỜ Owner: D16 trần theo attempt và số token (trần ngày đã chốt: 1 USD) — chặn G5
+- [x] D09 (giai đoạn test): repo mới `quanvlg/mac-pilot-app` (private) đã tạo và đẩy commit `c6bae44`, có 6 test và CI
+- [ ] Repo pilot thứ hai (chọn sau, chặn G5)
+- [x] D16 (giai đoạn test): trần ngày 2 USD, trần attempt 0,25 USD
+- [ ] Số token tối đa theo attempt, chờ chọn model và giá — chặn G5
 - [ ] CHỜ Owner: D06 đích backup off-host (backup hiện trên cùng Debian, chưa đạt)
-- [ ] Branch protection cho `main` (cần thiết lập trên GitHub)
+- [x] Đã đẩy commit đầu tiên `1a31b86` lên `origin/main`
+- [ ] BLOCKED: branch protection cho `main`. GitHub trả 403: repo private trên gói hiện tại không hỗ trợ. Chọn: nâng lên GitHub Pro, hoặc đổi sang public, hoặc chấp nhận không có protection và dựa vào quy trình PR + CODEOWNERS
 - [ ] Cài Worker Windows trên `pci3` và chạy T13–T17 (G2)
 - [ ] Cài reverse proxy TLS nội bộ trên Debian theo D03
 
@@ -58,12 +61,15 @@ Phụ thuộc: stack đã duyệt (ADR-09). Điều kiện xong: `npm run check`
 <!-- status=todo start= end= owner= -->
 Phụ thuộc: Phase 1a. Điều kiện xong (đúng danh sách G1 của spec §13): `T01`–`T12`, `T35`–`T38`, `T41`–`T48`, `T50` xanh trên PostgreSQL 17.
 
-- [ ] Đưa DDL §6.4 vào `db/migrations/` (kèm `macos` nếu D21 được duyệt)
-- [ ] Viết lại 30 probe §6.5 thành test tự động (file gốc `probe_v29.sql` không có trong repo)
+- [x] Đưa DDL §6.4 (v2.10, có `macos`) vào `db/migrations/20261121000000_core_schema.sql` bằng dbmate. Đã áp dụng lên PostgreSQL 17.12: 31 bảng, 8 trigger, ràng buộc `os_type` có `macos`. Đã thử rollback và áp dụng lại: đạt. Chờ Owner duyệt bước này.
+- [x] Viết probe §6.5 thành test tự động: `packages/platform/test/db-probes.int.test.ts`, 36 probe (35 đạt, 1 không đạt). Không dùng con số 30 của spec vì spec không liệt kê đủ. File `probe_v29.sql` gốc không có trong repo.
+- [x] Probe Boss quyết định `execution_authorization` đã được sửa bằng migration `20261121010000_approval_role_guard.sql` (trigger chặn quyết định sai vai trò, theo phương án (a) đã duyệt). Kết quả: 36/36 probe đạt.
+- [x] FSM task (§5.1, 24 dòng → cạnh) và attempt (§5.2) trong `packages/domain`, có test T38: 196 cặp trạng thái, trạng thái kết thúc, không nhảy cóc. 34 unit test đạt.
+- [ ] Giả định cần xác nhận: attempt `claimed`/`starting` → `expired` khi quá hạn start (spec §5.2 không ghi rõ cạnh này).
 - [ ] Vai trò DB `app_rw`, `retention_job`, `migrator` và test quyền
 - [ ] `packages/domain`: FSM task §5.1, FSM attempt §5.2, digest JCS RFC 8785
 - [ ] Idempotency key, AuthZ theo project, actor context từ credential
-- [ ] Atomic Claim §6.3 theo lock order §6.1
+- [x] Atomic Claim §6.3 (13 bước, idempotency, lock order §6.1) trong `apps/orchestrator-scheduler/src/claim.ts`. Test: 18 test trong `test/claim.int.test.ts` gồm T44, T46, T47, T48 và các điều kiện chặn (critical, dependency, max_attempts, ngân sách, rủi ro cao, vô hiệu hóa approval, idempotency). Chưa có test đồng thời T02, T03 (bước 7).
 - [ ] Handoff, expiry, cancel, revoke với fencing 6-tuple
 - [ ] Dependency DAG, project pause (drain/stop), control epoch trong credential
 - [ ] Mock worker harness (cần cho `T07`–`T12`, và cho Phase 3)
