@@ -20,6 +20,7 @@ export const TASK_TRANSITIONS: readonly TaskTransition[] = [
   ...T('handoff_pending', 'in_review', 'validate_evidence'),
   ...T('handoff_pending', 'blocked', 'reject_evidence'),
   ...T('executing', 'retry_wait', 'fail_transient'),
+  ...T('executing', 'retry_wait', 'lease_expired'),
   ...T('executing', 'blocked', 'fail_fatal'),
   ...T('retry_wait', 'ready', 'retry_due'),
   ...T('in_review', 'changes_requested', 'request_changes'),

@@ -1,5 +1,12 @@
 # Nhật ký thay đổi
 
+## 2026-11-21 - Phase 1b, bước 5: vòng đời attempt
+- `apps/orchestrator-scheduler/src/lifecycle.ts`: handoff, advanceAttempt, expireLease, requestCancel, confirmCancel, revokeAttempt. Giải phóng slot một lần, đối chiếu 6-tuple, khóa theo §6.1.
+- `packages/domain`: thêm cạnh `lease_expired` (executing → retry_wait), theo §5.1.
+- 14 test vòng đời: T04, T07, T10, T11, T12, và các trường hợp biên. Test tích hợp 70/70 đạt; `npm run check` đạt.
+- Giả định đưa vào code: backoff retry 60 giây; handoff chuyển attempt sang succeeded.
+- Lỗ hổng phát hiện: `project_budgets` không có cột chi tiêu đã quyết toán. Sau khi quyết toán, trần ngân sách không cộng dồn được. Cần Owner duyệt thay đổi DDL.
+
 ## 2026-11-21 - Phase 1b, bước 4: thuật toán claim §6.3
 - `apps/orchestrator-scheduler/src/claim.ts`: claim 13 bước, idempotency, lock order §6.1, SKIP LOCKED, aging, kiểm rủi ro cao, ngân sách, trust mode, epoch.
 - Test: 18 test trong `apps/orchestrator-scheduler/test/claim.int.test.ts`, gồm T44, T46, T47, T48 và các điều kiện chặn.

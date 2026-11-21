@@ -70,7 +70,7 @@ Phụ thuộc: Phase 1a. Điều kiện xong (đúng danh sách G1 của spec §
 - [ ] `packages/domain`: FSM task §5.1, FSM attempt §5.2, digest JCS RFC 8785
 - [ ] Idempotency key, AuthZ theo project, actor context từ credential
 - [x] Atomic Claim §6.3 (13 bước, idempotency, lock order §6.1) trong `apps/orchestrator-scheduler/src/claim.ts`. Test: 18 test trong `test/claim.int.test.ts` gồm T44, T46, T47, T48 và các điều kiện chặn (critical, dependency, max_attempts, ngân sách, rủi ro cao, vô hiệu hóa approval, idempotency). Chưa có test đồng thời T02, T03 (bước 7).
-- [ ] Handoff, expiry, cancel, revoke với fencing 6-tuple
+- [x] Handoff, expiry, cancel, revoke với fencing 6-tuple trong `apps/orchestrator-scheduler/src/lifecycle.ts`. 14 test trong `test/lifecycle.int.test.ts`: T04, T07, T10, T11, T12 và handoff, thu hồi, không giải phóng hai lần. Kiểm tra fence theo thứ tự: epoch (410), khớp 6-tuple (409), lease và attempt còn sống (410).
 - [ ] Dependency DAG, project pause (drain/stop), control epoch trong credential
 - [ ] Mock worker harness (cần cho `T07`–`T12`, và cho Phase 3)
 - [ ] Test concurrency `T01`–`T06`, `T44`, `T47`, `T50`
