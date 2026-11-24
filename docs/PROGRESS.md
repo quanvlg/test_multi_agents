@@ -128,7 +128,7 @@ Phụ thuộc: Phase 1b (dùng mock worker, không chờ Phase 2) và Git test r
 - [ ] Giao diện Owner: đăng nhập + MFA, CSRF, xem và duyệt approval request
 - [ ] Boss MCP Server: 22 tools, per-tool AuthZ, không SQL/shell/secret
 - [ ] Hoàn thiện contract pack: 25 operations, 79 JSON Schema, 22 MCP tools (spec §9, §14.1)
-- [ ] Integration Service: branch `agent/*`, PR có stable marker, merge provenance. Mới có phần mở PR và đối soát bằng marker (`src/integration.ts`), dùng FakeGit. Chưa có merge, provenance, và chưa chạy trên Git provider thật (T24, T25, T27, T29 gắn Git).
+- [ ] Integration Service: branch `agent/*`, PR có stable marker, merge provenance. Đã có: mở PR và đối soát bằng marker trong `src/integration.ts`; adapter GitHub REST `src/github-port.ts` (đảm bảo nhánh, tìm PR theo head và marker, tạo PR; fail-closed khi nhánh trỏ sai SHA), 8 test với fetch giả. **BLOCKED:** chưa chạy được trên GitHub thật vì chưa có token (`GITHUB_TOKEN`); `gh` chưa cài. Chưa có merge và provenance (T25, T27). T24 cần PR thật và checks.
 - [x] Transactional outbox, `external_intent_key`, consumer dedupe (`src/outbox.ts`, `src/integration.ts`): lease có visibility, ack/nack có fencing theo attempt, dead letter sau 8 lần, `queueIntegration` dedupe bằng UNIQUE. Test: `test/integration-outbox.conc.test.ts`, 7 test gồm T26 (timeout sau khi tạo PR), T28 (crash trước ack), T29 (retention không xóa pending). Git ở đây là FakeGit; cần kiểm lại trên Git thật.
 - [ ] CI verifier E2 do Owner quản lý (D18)
 - [ ] Control Board và kênh cảnh báo (D10)

@@ -12,8 +12,15 @@ import { ackDelivered, appendDomainEvent, leaseDue, nackFailed, type LeasedEvent
 export const PR_REQUESTED = 'integration.pr_requested';
 
 export interface GitPort {
-  findPrByMarker(marker: string): Promise<{ number: string } | null>;
+  /** Tên nhánh xác định từ khóa ý định. Đảm bảo nhánh trỏ tới `sha` (tạo nếu chưa có). */
+  ensureBranch(name: string, sha: string): Promise<void>;
+  /** PR có head là `head` và body chứa `marker`, hoặc null. */
+  findPr(input: { head: string; marker: string }): Promise<{ number: string } | null>;
   createPr(input: { title: string; head: string; base: string; body: string }): Promise<{ number: string }>;
+}
+
+export function branchFor(intentKey: string): string {
+  return `agent/${intentKey.slice(0, 16)}`;
 }
 
 /** Khóa ý định ổn định: cùng handoff, cùng result và cùng nhánh đích thì cùng một khóa. */
@@ -83,11 +90,13 @@ export class SimulatedCrash extends Error {
 /** Đối soát rồi mới tạo: nếu PR với marker đã tồn tại (ví dụ lần trước bị timeout hoặc crash) thì không tạo thêm. */
 async function openOrReconcile(port: GitPort, p: PrPayload): Promise<{ number: string; created: boolean }> {
   const marker = markerFor(p.intentKey);
-  const found = await port.findPrByMarker(marker);
+  const head = branchFor(p.intentKey);
+  const found = await port.findPr({ head, marker });
   if (found) return { number: found.number, created: false };
+  await port.ensureBranch(head, p.headCommit);
   const pr = await port.createPr({
     title: `integration ${p.intentKey.slice(0, 12)}`,
-    head: `agent/${p.intentKey.slice(0, 16)}`,
+    head,
     base: p.targetBranch,
     body: marker,
   });

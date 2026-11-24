@@ -1,5 +1,13 @@
 # Nhật ký thay đổi
 
+## 2026-11-24 - Phase 3, lượt 4: adapter GitHub và tiến độ Integration
+- `src/github-port.ts`: `GitHubGitPort` gọi REST qua `fetch` được tiêm vào. `ensureBranch` fail-closed khi nhánh trỏ sai SHA (không ghi đè). `findPr` lọc theo `owner:branch` và khớp marker. `createPr` POST `/pulls`. Lỗi không đưa token hay nội dung phản hồi vào thông báo.
+- `src/integration.ts`: `GitPort` đổi thành `ensureBranch`, `findPr`, `createPr`. `branchFor` xác định nhánh `agent/<khóa 16 ký tự>`. Đối soát trước khi tạo PR.
+- Test: `test/github-port.test.ts` 8 test (fetch giả). `test/github-live.int.test.ts` chỉ chạy khi có `GITHUB_TOKEN`, hiện bị bỏ qua.
+- Kết quả: `check` 61 unit test xanh, `tsc` sạch, integration 112/112 (1 bỏ qua), đồng thời 18/18.
+- Blocker: không có token GitHub và `gh` chưa cài, nên chưa chạy được T24 và chưa kiểm PR thật trên `test_multi_agents`.
+- Chưa làm: merge và provenance (T25, T27), E2 verifier (T23).
+
 ## 2026-11-24 - Phase 3, lượt 3: Outbox và Git Integration (T26, T28, T29)
 - `src/outbox.ts`: `appendDomainEvent` (sequence khóa theo task), `leaseDue` (visibility timeout, `for update skip locked`), `ackDelivered` và `nackFailed` có fencing theo attempt, `purgeDeliveredOutbox` chỉ xóa delivered quá hạn. Dead letter sau 8 lần (`OUTBOX_MAX_ATTEMPTS`), backoff 30 giây nhân đôi, tối đa 1 giờ.
 - `src/integration.ts`: `queueIntegration` dedupe bằng `external_intent_key` (UNIQUE), `consumeOnce` tách DB khỏi lệnh gọi Git. Đối soát bằng marker trước khi tạo PR. Tên nhánh `agent/<khóa>` xác định trước.

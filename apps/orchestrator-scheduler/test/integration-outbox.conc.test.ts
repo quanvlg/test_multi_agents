@@ -19,21 +19,27 @@ afterAll(async () => {
 const VIS_MS = 60_000;
 
 class FakeGit implements GitPort {
-  readonly prs = new Map<string, string>(); // marker → số PR
+  readonly prs = new Map<string, { number: string; head: string }>(); // marker → PR
+  readonly branches = new Map<string, string>();
   creates = 0;
   private seq = 100;
   /** Lỗi kế tiếp của createPr: PR đã được tạo nhưng phía gọi nhận timeout. */
   failNextCreateAfterCreating = false;
 
-  findPrByMarker(marker: string): Promise<{ number: string } | null> {
-    const n = this.prs.get(marker);
-    return Promise.resolve(n === undefined ? null : { number: n });
+  ensureBranch(name: string, sha: string): Promise<void> {
+    this.branches.set(name, sha);
+    return Promise.resolve();
+  }
+
+  findPr(input: { head: string; marker: string }): Promise<{ number: string } | null> {
+    const pr = this.prs.get(input.marker);
+    return Promise.resolve(pr && pr.head === input.head ? { number: pr.number } : null);
   }
 
   createPr(input: { title: string; head: string; base: string; body: string }): Promise<{ number: string }> {
     this.creates++;
     const n = String(this.seq++);
-    this.prs.set(input.body, n);
+    this.prs.set(input.body, { number: n, head: input.head });
     if (this.failNextCreateAfterCreating) {
       this.failNextCreateAfterCreating = false;
       const e = new Error('timeout sau khi tạo PR');
@@ -190,7 +196,8 @@ describe('Git Integration: dedupe và đối soát (T26, T28)', () => {
     const e = await env();
     await queue(e);
     const alwaysFail: GitPort = {
-      findPrByMarker: () => Promise.resolve(null),
+      ensureBranch: () => Promise.resolve(),
+      findPr: () => Promise.resolve(null),
       createPr: () => Promise.reject(new Error('provider down')),
     };
     let now = e.clock.now;
