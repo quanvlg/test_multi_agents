@@ -155,3 +155,76 @@ describe.skipIf(!token)('GitHub thật (live): cổng merge T24', () => {
     }
   });
 });
+
+describe.skipIf(!token)('GitHub thật (live): T23 guard cấu hình CI', () => {
+  async function openPr(port: GitHubGitPort, key: string, file: string, text: string) {
+    const head = `agent/live-t23-${key.slice(0, 10)}`;
+    await port.ensureBranch(head, await mainSha());
+    await putFile(head, file, text);
+    const r = await fetch(`${api}/git/ref/heads/${head}`, { headers: headers() });
+    const sha = ((await r.json()) as { object: { sha: string } }).object.sha;
+    const pr = await port.createPr({
+      title: `live T23 ${key.slice(0, 8)} (tự đóng)`,
+      head,
+      base: 'main',
+      body: `PR thử T23, sẽ được đóng ngay.\n\n${markerFor(key)}`,
+    });
+    return { head, sha, pr };
+  }
+
+  async function cleanup(head: string, prNumber: string | undefined): Promise<void> {
+    if (prNumber) {
+      await fetch(`${api}/pulls/${prNumber}`, {
+        method: 'PATCH',
+        headers: { ...headers(), 'content-type': 'application/json' },
+        body: JSON.stringify({ state: 'closed' }),
+      });
+    }
+    await fetch(`${api}/git/refs/heads/${head}`, { method: 'DELETE', headers: headers() });
+  }
+
+  it('PR sửa .github/actions: bị chặn ci_config_modified, không merge, main không đổi', async () => {
+    const key = randomUUID().replace(/-/g, '');
+    const port = new GitHubGitPort({ owner, repo, token: token ?? '' });
+    const base = await mainSha();
+    let head: string | undefined;
+    let prNumber: string | undefined;
+    try {
+      const o = await openPr(port, key, `.github/actions/live-t23-${key}/README.md`, 'thử T23\n');
+      head = o.head;
+      prNumber = o.pr.number;
+      const outcome = await mergeWhenGreen(port, {
+        prNumber: o.pr.number,
+        expectedHeadSha: o.sha,
+        requiredPaths: ['.github/workflows/ci.yml'],
+        method: 'squash',
+      });
+      expect(outcome).toEqual({ kind: 'blocked', reason: 'ci_config_modified' });
+      expect(await mainSha()).toBe(base);
+    } finally {
+      await cleanup(head ?? '', prNumber);
+    }
+  });
+
+  it('PR sửa file thường: guard không chặn (lý do chặn, nếu có, không phải ci_config_modified)', async () => {
+    const key = randomUUID().replace(/-/g, '');
+    const port = new GitHubGitPort({ owner, repo, token: token ?? '' });
+    let head: string | undefined;
+    let prNumber: string | undefined;
+    try {
+      const o = await openPr(port, key, `live-test/t23-${key}.txt`, 'thử T23 file thường\n');
+      head = o.head;
+      prNumber = o.pr.number;
+      const outcome = await mergeWhenGreen(port, {
+        prNumber: o.pr.number,
+        expectedHeadSha: o.sha,
+        requiredPaths: ['.github/workflows/ci.yml'],
+        method: 'squash',
+      });
+      expect(outcome.kind).toBe('blocked');
+      if (outcome.kind === 'blocked') expect(outcome.reason).not.toBe('ci_config_modified');
+    } finally {
+      await cleanup(head ?? '', prNumber);
+    }
+  });
+});

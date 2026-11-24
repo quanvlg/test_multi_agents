@@ -16,6 +16,7 @@ function fakePort(opts: {
   mergeError?: GitHubError;
   headAfterRead?: string;
   refSha?: string;
+  diff?: { files: { filename: string; previous_filename?: string }[]; truncated: boolean };
 }) {
   const merges: { sha: string }[] = [];
   let reads = 0;
@@ -34,6 +35,7 @@ function fakePort(opts: {
         });
       },
       getRefSha: () => Promise.resolve(opts.refSha ?? opts.prHead),
+      compareFiles: () => Promise.resolve(opts.diff ?? { files: [{ filename: 'src/app.ts' }], truncated: false }),
       listRunsForSha: () => Promise.resolve(opts.runs ?? []),
       mergePr: (_n: string, input: { sha: string; method: 'merge' | 'squash' | 'rebase' }) => {
         merges.push({ sha: input.sha });
@@ -116,5 +118,32 @@ describe('mergeWhenGreen (T24)', () => {
     await expect(
       mergeWhenGreen(f.port, { prNumber: '5', expectedHeadSha: HEAD, requiredPaths: [CI], method: 'squash' }),
     ).rejects.toBeInstanceOf(GitHubError);
+  });
+
+  it('PR sửa .github (cấu hình CI): chặn với ci_config_modified, không merge, dù check xanh (T23)', async () => {
+    const f = fakePort({
+      prHead: HEAD,
+      runs: [green],
+      diff: { files: [{ filename: '.github/workflows/ci.yml' }], truncated: false },
+    });
+    const r = await mergeWhenGreen(f.port, {
+      prNumber: '5',
+      expectedHeadSha: HEAD,
+      requiredPaths: [CI],
+      method: 'squash',
+    });
+    expect(r).toEqual({ kind: 'blocked', reason: 'ci_config_modified' });
+    expect(f.merges).toEqual([]);
+  });
+
+  it('diff bị cắt cụt: chặn với diff_unavailable', async () => {
+    const f = fakePort({ prHead: HEAD, runs: [green], diff: { files: [], truncated: true } });
+    const r = await mergeWhenGreen(f.port, {
+      prNumber: '5',
+      expectedHeadSha: HEAD,
+      requiredPaths: [CI],
+      method: 'squash',
+    });
+    expect(r).toEqual({ kind: 'blocked', reason: 'diff_unavailable' });
   });
 });

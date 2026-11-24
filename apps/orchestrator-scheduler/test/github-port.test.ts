@@ -150,3 +150,21 @@ describe('GitHubGitPort: cổng merge (T24)', () => {
     });
   });
 });
+
+describe('GitHubGitPort: compareFiles (T23)', () => {
+  it('đọc danh sách file và previous_filename', async () => {
+    const f = fakeFetch([
+      {
+        status: 200,
+        body: { files: [{ filename: 'a.ts' }, { filename: 'x.yml', previous_filename: '.github/workflows/ci.yml' }] },
+      },
+    ]);
+    const r = await make(f.impl).compareFiles('main', 'a'.repeat(40));
+    expect(r.files).toEqual([
+      { filename: 'a.ts' },
+      { filename: 'x.yml', previous_filename: '.github/workflows/ci.yml' },
+    ]);
+    expect(r.truncated).toBe(false);
+    expect(f.calls[0]?.url).toContain(`/compare/main...${'a'.repeat(40)}`);
+  });
+});

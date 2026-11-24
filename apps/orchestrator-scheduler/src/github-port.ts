@@ -154,4 +154,21 @@ export class GitHubGitPort implements GitPort {
     if (!j.merged) throw new GitHubError(409, 'not_merged');
     return { sha: j.sha };
   }
+
+  /**
+   * File thay đổi giữa nhánh đích và head (so sánh ba chấm: từ điểm chung). Trả `truncated` khi provider cắt cụt.
+   */
+  async compareFiles(
+    baseRef: string,
+    headSha: string,
+  ): Promise<{ files: { filename: string; previous_filename?: string }[]; truncated: boolean }> {
+    const res = await this.call('GET', `/compare/${encodeURIComponent(baseRef)}...${encodeURIComponent(headSha)}`);
+    if (res.status !== 200) return this.fail(res);
+    const j = (await res.json()) as {
+      files?: { filename: string; previous_filename?: string }[];
+      total_commits?: number;
+    };
+    const files = j.files ?? [];
+    return { files, truncated: files.length >= 300 };
+  }
 }

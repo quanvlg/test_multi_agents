@@ -1,5 +1,14 @@
 # Nhật ký thay đổi
 
+## 2026-11-24 - Phase 3, lượt 8: guard cấu hình CI (T23, hướng 2)
+- `src/ci-config-guard.ts`: `guardCiConfig` chặn file thuộc `.github/` ở đường dẫn hiện tại hoặc cũ (đổi tên). Chuẩn hóa `./`, `\`, hoa thường để không lách. Chặn `diff_unavailable` khi diff bị cắt cụt hoặc đủ 300 file.
+- `github-port.ts`: `compareFiles(baseRef, headSha)` dùng `/compare/{base}...{head}` (ba chấm, từ điểm chung).
+- `merge-flow.ts`: guard chạy sau kiểm head và trước cổng workflow, vì workflow có thể bị sửa để luôn xanh. Lý do mới: `ci_config_modified`, `diff_unavailable`.
+- Quyết định: bảo vệ toàn bộ `.github/`, không chỉ `workflows/`, để fail-closed. Có thể nới sau nếu cần.
+- Test: `ci-config-guard.test.ts` 7, flow thêm 2, github-port thêm 1 (fetch giả). Live thêm 2 (`test/github-live.int.test.ts`): PR sửa `.github/actions/...` bị chặn không merge, `main` không đổi; PR file thường không bị guard chặn.
+- Kết quả: `check` xanh, `tsc` sạch, integration 112/112 (live bỏ qua khi không có token trong phiên), đồng thời 21/21. Live 5/5 khi có token.
+- Chưa làm: E2 độc lập (workflow do Owner quản lý, D18), nên chưa đặt `merged`.
+
 ## 2026-11-24 - Phase 3, lượt 7: provenance khi merge (T25)
 - `src/merge-provenance.ts`: `recordMergeProvenance` ghi `merge_method`, `resulting_commit` vào `integration_runs` và audit `integration_merge_recorded` (actor `integration_service`). Từ chối khi PR head gốc không khớp `head_commit` của run (`head_mismatch`) hoặc run không còn mở.
 - Quyết định: không đặt `state = merged`. CHECK của DB bắt buộc `e2_check_run_ref`, mà E2 độc lập (T23) chưa có. Dùng một workflow thường làm E2 giả sẽ sai INV12, nên em không làm.
