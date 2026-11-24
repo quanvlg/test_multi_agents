@@ -44,6 +44,7 @@ export interface Opts {
   workerTrust?: string;
   attemptCount?: number;
   budgetReserved?: number;
+  risk?: string;
 }
 
 async function addWorker(tx: Tx, o: Opts): Promise<string> {
@@ -81,7 +82,7 @@ export async function addProject(
     values (${projectId}, ${new Date(now.getTime() - 3600_000)}, ${new Date(now.getTime() + DAY)}, 100000, 1000000, ${o.budgetReserved ?? 0})`;
   await tx`
     insert into tasks (id, project_id, repository_id, status, risk_level, model_profile_id, priority, attempt_count, max_attempts)
-    values (${taskId}, ${projectId}, ${repoId}, 'draft', 'low', 'profile-a', 0, 0, 3)`;
+    values (${taskId}, ${projectId}, ${repoId}, 'draft', ${o.risk ?? 'low'}, 'profile-a', 0, 0, 3)`;
   await tx`
     insert into task_revisions (project_id, task_id, revision, policy_version, specification, plan_digest, created_by)
     values (${projectId}, ${taskId}, 1, 1, ${tx.json({ goal: 'g', scope_paths: [], protected_paths: [], acceptance_criteria: [] })}, ${h64()}, ${uid()})`;

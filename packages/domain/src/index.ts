@@ -16,3 +16,12 @@ export {
   type AttemptState,
 } from './fsm-attempt.js';
 export { AGENT_ROLES, TOKEN_RANGE_BY_ROLE, attemptTokenCap, type AgentRole } from './agent-roles.js';
+export {
+  canonicalize,
+  canonicalManifestCore,
+  parseStrictJson,
+  JcsError,
+  type JsonValue,
+  type ManifestArtifact,
+} from './jcs.js';
+export { verifyArtifact, type ArtifactVerdict, type ArtifactFacts, type QuarantineReason } from './artifact-verify.js';

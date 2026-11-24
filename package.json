@@ -11,6 +11,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint .",
     "test": "vitest run --exclude '**/*.{int,conc}.test.ts'",
+    "db:migrate": "node scripts/db-migrate.ts",
+    "pretest:integration": "npm run db:migrate",
     "test:integration": "vitest run .int.test",
     "arch": "depcruise --config .dependency-cruiser.cjs apps packages",
     "check": "npm run format:check && npm run lint && npm run typecheck && npm run arch && npm test",

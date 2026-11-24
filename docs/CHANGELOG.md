@@ -1,5 +1,30 @@
 # Nhật ký thay đổi
 
+## 2026-11-24 - Phase 3, lượt 2: Approval (T20–T22)
+- `apps/orchestrator-scheduler/src/approval.ts`: `createApprovalRequest`, `decideApproval` (AuthZ theo vai trò và `approve_risk`, nonce HMAC, hết hạn, subject, replay), `invalidateApprovalsForTask` (idempotent).
+- Nonce là HMAC-SHA256(khóa server, request|subject|actor). Không thêm bảng nonce, vì spec không có. Khóa server chưa đưa vào config (truyền qua tham số).
+- `test/fixtures.ts`: thêm tùy chọn `risk` (mặc định `low`, hành vi cũ không đổi).
+- `test/approval.int.test.ts`: 12 test (T20 7, hết hạn/cross-project 2, T21 1, T22 2). Tích hợp 112/112, đồng thời 11/11, `npm run check` xanh.
+- Quyết định tự chủ: nonce không lưu trạng thái đã phát hành, nên một nonce hợp lệ vẫn dùng được cho đến khi actor quyết định (UNIQUE của DB chặn lần thứ hai). Cần xác nhận với đặc tả "nonce một lần".
+
+## 2026-11-24 - Phase 3, lượt 1: JCS, evidence_digest và Artifact Store (T18, T19)
+- `packages/domain/src/jcs.ts`: canonicalize RFC 8785, `parseStrictJson` (từ chối key trùng lặp, NaN/Infinity, số đứng đầu 0), `canonicalManifestCore` (sắp xếp theo `artifact_id`, từ chối trùng).
+- `packages/domain/src/artifact-verify.ts`: `verifyArtifact` phân loại finalized/quarantined với lý do `sha256_mismatch`, `size_mismatch`.
+- `packages/platform/src/digest.ts`: `sha256Hex`. Đặt ở platform vì domain không được import `node:crypto` (`domain-is-pure`).
+- `apps/orchestrator-scheduler/src/artifact-store.ts`: `registerArtifact` băm nội dung thật, ghi artifact và audit trong cùng transaction.
+- `apps/orchestrator-scheduler/src/evidence.ts`: `evidenceDigest = SHA256(JCS(manifest_core))`.
+- Test: domain 27/27; `evidence.test.ts`; `artifact-store.int.test.ts` 3/3. Tích hợp 100/100, đồng thời 11/11, `npm run check` xanh, audit 0, `tsc` sạch, PG 17.12.
+- Thay đổi tooling: `scripts/` vào `tsconfig.json`; ESLint báo lỗi `no-loss-of-precision` ở vector số, đã dùng `Number("...")`.
+- Chưa làm trong lượt này: approval nonce và invalidation (T20, T21, T22), Boss MCP, Integration Service, outbox (T26–T29), Owner UI, E2 verifier (T23). Chưa commit.
+
+## 2026-11-24 - Phase 1b bước 13: đóng cổng G1 và spike macOS (lần 1)
+- Nguyên nhân đỏ hàng loạt: container PG 17 mới không có schema, và repo không có bước nạp migration. Thêm `scripts/db-migrate.ts` (định dạng dbmate, bảng `schema_migrations`), chạy trước `test:integration` qua hook `pretest:integration`. Đây là lỗ hổng cả CI lẫn môi trường mới.
+- Gắn ID cho probe: `T05`/`T41` (chéo project), `T42` (approval), `T43` (append-only, handoff seal), `T45` (trạng thái task). Không đổi nội dung probe.
+- Ánh xạ đầy đủ test ID G1 → file đã ghi trong PROGRESS. Kết quả: integration 97/97, đồng thời 11/11, `npm run check` xanh, `npm run audit` 0 lỗ hổng, `npm run arch` pass. Chạy trên PostgreSQL 17.12.
+- Thêm `scripts/` vào `tsconfig.json` để lint và typecheck được script.
+- Spike macOS lần 1 (`docs/evidence/macos/spike-2026-11-24.md`): spike 1 BLOCKED (cần root), spike 2 thí nghiệm cho thấy kill theo PGID không diệt tiến trình đã `setsid`, spike 3 NOT-RUN (chưa cài Tart).
+- Chưa làm (theo kế hoạch Phase 3): digest JCS RFC 8785. Chưa commit.
+
 ## 2026-11-21 - Phase 1b, bước 12: cấu hình ngân sách và mở lại project
 - Cấu hình: `DAILY_COST_CAP_USD` (mặc định 2), `ATTEMPT_COST_CAP_USD` (mặc định 0,25), `DAILY_TOKEN_CAP` (không đặt = không giới hạn token).
 - `src/budget-window.ts`: mở cửa sổ ngân sách theo UTC, idempotent.

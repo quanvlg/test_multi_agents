@@ -155,7 +155,7 @@ async function secondAttempt(tx: Tx, c: Chain, gen: number): Promise<string> {
   return id;
 }
 
-describe('ràng buộc chéo project (ADR-08, INV03)', () => {
+describe('T05, T41: ràng buộc chéo project (ADR-08, INV03)', () => {
   it('artifact trỏ handoff của project khác bị chặn (23503)', async () => {
     await inTx(async (tx) => {
       const ep = await newEpoch(tx);
@@ -236,7 +236,7 @@ describe('ràng buộc chéo project (ADR-08, INV03)', () => {
   });
 });
 
-describe('approval (INV06, INV10)', () => {
+describe('T42: approval (INV06, INV10)', () => {
   it('decision ký digest khác với request bị chặn (23503)', async () => {
     await inTx(async (tx) => {
       const ep = await newEpoch(tx);
@@ -286,7 +286,7 @@ describe('approval (INV06, INV10)', () => {
   });
 });
 
-describe('append-only (INV07) — UPDATE/DELETE bị chặn (42501)', () => {
+describe('T43: append-only (INV07), UPDATE/DELETE bị chặn (42501)', () => {
   it('approval_decisions không sửa được', async () => {
     await inTx(async (tx) => {
       const ep = await newEpoch(tx);
@@ -357,7 +357,7 @@ describe('append-only (INV07) — UPDATE/DELETE bị chặn (42501)', () => {
   });
 });
 
-describe('handoff đã seal (INV07)', () => {
+describe('T43: handoff đã seal (INV07)', () => {
   it('sửa head_commit của handoff bị chặn (42501)', async () => {
     await inTx(async (tx) => {
       const ep = await newEpoch(tx);
@@ -388,7 +388,7 @@ describe('handoff đã seal (INV07)', () => {
   });
 });
 
-describe('trạng thái task (INV13)', () => {
+describe('T45: trạng thái task (INV13)', () => {
   it('task critical không vào ready (23514)', async () => {
     await inTx(async (tx) => {
       const ep = await newEpoch(tx);
