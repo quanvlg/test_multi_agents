@@ -1,5 +1,12 @@
 # Nhật ký thay đổi
 
+## 2026-11-24 - Phase 3, lượt 5: kiểm adapter GitHub trên repo thật
+- `test/github-live.int.test.ts` chạy khi có `GITHUB_TOKEN` (từ `~/.zshrc`, không ghi vào repo). Luồng: đối soát rỗng, tạo nhánh `agent/live-*` từ `main`, tạo commit thử qua Contents API, tạo PR, tìm lại bằng marker, gọi lại `ensureBranch` với SHA hiện tại, rồi đóng PR và xóa nhánh trong `finally`.
+- Kết quả: đạt. Repo không còn PR mở và không còn nhánh thử.
+- Phát hiện từ provider thật: GitHub trả 422 khi PR không có commit khác base. Adapter chưa xử lý; luồng thật cần Supervisor đẩy commit trước.
+- Token cần quyền Contents và Pull requests read/write trên repo test. Phiên bản đầu thiếu quyền ghi, nên bước tạo nhánh bị 403.
+- Kết quả chung: `check` 61 unit test, integration 112/112 (1 live bỏ qua khi không có token; có token thì chạy), đồng thời 18/18.
+
 ## 2026-11-24 - Phase 3, lượt 4: adapter GitHub và tiến độ Integration
 - `src/github-port.ts`: `GitHubGitPort` gọi REST qua `fetch` được tiêm vào. `ensureBranch` fail-closed khi nhánh trỏ sai SHA (không ghi đè). `findPr` lọc theo `owner:branch` và khớp marker. `createPr` POST `/pulls`. Lỗi không đưa token hay nội dung phản hồi vào thông báo.
 - `src/integration.ts`: `GitPort` đổi thành `ensureBranch`, `findPr`, `createPr`. `branchFor` xác định nhánh `agent/<khóa 16 ký tự>`. Đối soát trước khi tạo PR.
