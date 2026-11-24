@@ -1,5 +1,13 @@
 # Nhật ký thay đổi
 
+## 2026-11-24 - Phase 3, lượt 3: Outbox và Git Integration (T26, T28, T29)
+- `src/outbox.ts`: `appendDomainEvent` (sequence khóa theo task), `leaseDue` (visibility timeout, `for update skip locked`), `ackDelivered` và `nackFailed` có fencing theo attempt, `purgeDeliveredOutbox` chỉ xóa delivered quá hạn. Dead letter sau 8 lần (`OUTBOX_MAX_ATTEMPTS`), backoff 30 giây nhân đôi, tối đa 1 giờ.
+- `src/integration.ts`: `queueIntegration` dedupe bằng `external_intent_key` (UNIQUE), `consumeOnce` tách DB khỏi lệnh gọi Git. Đối soát bằng marker trước khi tạo PR. Tên nhánh `agent/<khóa>` xác định trước.
+- Test `test/integration-outbox.conc.test.ts` chạy trên `platform_conc` với giao dịch commit thật: 7 test. T26 (timeout sau khi tạo PR), T28 (crash trước ack, lease hết hạn, không tạo PR thứ hai), T29 (pending không bị xóa), dedupe, fencing, dead letter.
+- Kết quả: integration 112/112, đồng thời 18/18 (11 cũ + 7 mới), `npm run check` xanh, `tsc` sạch.
+- Quyết định tự chủ: consumer không nack khi crash (mô phỏng tiến trình chết, để lease hết hạn). Đây là cách hiểu của em về "crash", cần xác nhận lại.
+- Chưa làm: Git provider thật, merge và provenance (T24, T25, T27), E2 verifier (T23).
+
 ## 2026-11-24 - Phase 3, lượt 2: Approval (T20–T22)
 - `apps/orchestrator-scheduler/src/approval.ts`: `createApprovalRequest`, `decideApproval` (AuthZ theo vai trò và `approve_risk`, nonce HMAC, hết hạn, subject, replay), `invalidateApprovalsForTask` (idempotent).
 - Nonce là HMAC-SHA256(khóa server, request|subject|actor). Không thêm bảng nonce, vì spec không có. Khóa server chưa đưa vào config (truyền qua tham số).
