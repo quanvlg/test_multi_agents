@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { GitHubGitPort } from '../src/github-port.js';
 import { markerFor } from '../src/integration.js';
+import { mergeWhenGreen } from '../src/merge-flow.js';
+import { mergeGate } from '../src/merge-gate.js';
 
 /**
  * Kiểm trên GitHub thật (repo test). Chỉ chạy khi có GITHUB_TOKEN; nếu không thì bỏ qua.
@@ -40,6 +42,16 @@ async function putFile(branch: string, path: string, text: string): Promise<void
   if (res.status !== 201) throw new Error(`không tạo được commit thử: HTTP ${String(res.status)}`);
 }
 
+/** Ref đọc qua REST có thể trễ vài giây sau khi đẩy commit; chờ tới khi ref khác `old` (tối đa 30 giây). */
+async function waitRefMoved(port: GitHubGitPort, branch: string, old: string): Promise<string | null> {
+  for (let i = 0; i < 30; i++) {
+    const sha = await port.getRefSha(branch);
+    if (sha !== null && sha !== old) return sha;
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  return port.getRefSha(branch);
+}
+
 describe.skipIf(!token)('GitHub thật (live)', () => {
   it('đối soát bằng marker: PR được tạo một lần, lần tìm lại trả đúng số PR, không tạo trùng', async () => {
     const key = randomUUID().replace(/-/g, '');
@@ -64,6 +76,73 @@ describe.skipIf(!token)('GitHub thật (live)', () => {
       const r = await fetch(`${api}/git/ref/heads/${head}`, { headers: headers() });
       const cur = ((await r.json()) as { object: { sha: string } }).object.sha;
       await port.ensureBranch(head, cur);
+    } finally {
+      if (prNumber) {
+        await fetch(`${api}/pulls/${prNumber}`, {
+          method: 'PATCH',
+          headers: { ...headers(), 'content-type': 'application/json' },
+          body: JSON.stringify({ state: 'closed' }),
+        });
+      }
+      await fetch(`${api}/git/refs/heads/${head}`, { method: 'DELETE', headers: headers() });
+    }
+  });
+});
+
+describe.skipIf(!token)('GitHub thật (live): cổng merge T24', () => {
+  it('đọc actions/runs của main: đúng hình dạng dữ liệu (chỉ đọc)', async () => {
+    const port = new GitHubGitPort({ owner, repo, token: token ?? '' });
+    const runs = await port.listRunsForSha(await mainSha());
+    expect(Array.isArray(runs)).toBe(true);
+    for (const r of runs) {
+      expect(typeof r.path).toBe('string');
+      expect(r.headSha).toMatch(/^[0-9a-f]{40}$/);
+    }
+  });
+
+  it('head PR đổi sau khi duyệt: cổng chặn với head_changed, không gọi merge, main không đổi', async () => {
+    const key = randomUUID().replace(/-/g, '');
+    const head = `agent/live-t24-${key.slice(0, 10)}`;
+    const port = new GitHubGitPort({ owner, repo, token: token ?? '' });
+    const base = await mainSha();
+    let prNumber: string | undefined;
+    try {
+      await port.ensureBranch(head, base);
+      await putFile(head, `live-test/${key}-a.txt`, 'commit A\n');
+      const headA = (
+        (await (await fetch(`${api}/git/ref/heads/${head}`, { headers: headers() })).json()) as {
+          object: { sha: string };
+        }
+      ).object.sha;
+      const created = await port.createPr({
+        title: `live T24 ${key.slice(0, 8)} (tự đóng)`,
+        head,
+        base: 'main',
+        body: `PR thử T24, sẽ được đóng ngay.\n\n${markerFor(key)}`,
+      });
+      prNumber = created.number;
+      // Sau khi "duyệt" head A, người khác đẩy thêm commit B lên nhánh.
+      await putFile(head, `live-test/${key}-b.txt`, 'commit B\n');
+
+      // Ref nhánh là nguồn sự thật; PR head có thể trễ vài giây sau khi đẩy (đã kiểm).
+      const refB = await waitRefMoved(port, head, headA);
+      expect(refB).not.toBe(headA);
+      expect(
+        mergeGate({
+          expectedHeadSha: headA,
+          prHeadSha: refB ?? '',
+          runs: [],
+          requiredPaths: ['.github/workflows/ci.yml'],
+        }),
+      ).toEqual({ ok: false, reason: 'head_changed' });
+      const outcome = await mergeWhenGreen(port, {
+        prNumber: created.number,
+        expectedHeadSha: headA,
+        requiredPaths: ['.github/workflows/ci.yml'],
+        method: 'squash',
+      });
+      expect(outcome).toEqual({ kind: 'blocked', reason: 'head_changed' });
+      expect(await mainSha()).toBe(base);
     } finally {
       if (prNumber) {
         await fetch(`${api}/pulls/${prNumber}`, {

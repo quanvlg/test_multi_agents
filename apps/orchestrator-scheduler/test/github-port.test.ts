@@ -92,3 +92,61 @@ describe('GitHubGitPort', () => {
     expect(f.calls[0]?.url).not.toContain(TOKEN);
   });
 });
+
+describe('GitHubGitPort: cổng merge (T24)', () => {
+  it('listRunsForSha lọc theo head_sha và đọc đúng trường', async () => {
+    const f = fakeFetch([
+      {
+        status: 200,
+        body: {
+          workflow_runs: [
+            {
+              id: 3,
+              path: '.github/workflows/ci.yml',
+              head_sha: 'a'.repeat(40),
+              status: 'completed',
+              conclusion: 'success',
+            },
+          ],
+        },
+      },
+    ]);
+    const r = await make(f.impl).listRunsForSha('a'.repeat(40));
+    expect(r).toEqual([
+      { id: 3, path: '.github/workflows/ci.yml', headSha: 'a'.repeat(40), status: 'completed', conclusion: 'success' },
+    ]);
+    expect(f.calls[0]?.url).toContain(`head_sha=${'a'.repeat(40)}`);
+  });
+
+  it('mergePr gửi sha đã duyệt và phương thức merge', async () => {
+    const f = fakeFetch([{ status: 200, body: { sha: 'c'.repeat(40), merged: true } }]);
+    const r = await make(f.impl).mergePr('5', { sha: 'a'.repeat(40), method: 'squash' });
+    expect(r).toEqual({ sha: 'c'.repeat(40) });
+    expect(f.calls[0]?.method).toBe('PUT');
+    expect(f.calls[0]?.url).toContain('/pulls/5/merge');
+    expect(JSON.parse(f.calls[0]?.body ?? '{}')).toEqual({ sha: 'a'.repeat(40), merge_method: 'squash' });
+  });
+
+  it('mergePr: head đổi (409) được ném ra với status 409', async () => {
+    const f = fakeFetch([{ status: 409 }]);
+    await expect(make(f.impl).mergePr('5', { sha: 'a'.repeat(40), method: 'squash' })).rejects.toMatchObject({
+      status: 409,
+    });
+  });
+
+  it('getPr đọc head SHA và nhánh đích', async () => {
+    const f = fakeFetch([
+      {
+        status: 200,
+        body: { number: 5, state: 'open', merged: false, head: { sha: 'a'.repeat(40) }, base: { ref: 'main' } },
+      },
+    ]);
+    expect(await make(f.impl).getPr('5')).toEqual({
+      number: '5',
+      state: 'open',
+      merged: false,
+      headSha: 'a'.repeat(40),
+      baseRef: 'main',
+    });
+  });
+});

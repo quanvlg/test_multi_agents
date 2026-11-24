@@ -1,5 +1,15 @@
 # Nhật ký thay đổi
 
+## 2026-11-24 - Phase 3, lượt 6: cổng merge T24 bằng actions/runs
+- `src/merge-gate.ts`: `mergeGate` thuần. Chặn `head_changed`, `required_run_missing`, `required_run_not_successful`. Dùng run mới nhất của mỗi workflow bắt buộc, khớp đúng head.
+- `src/merge-flow.ts`: `mergeWhenGreen` lấy ref nhánh làm nguồn sự thật (PR head có thể trễ, lệch thì chặn). Merge với khóa SHA (`PUT pulls/{n}/merge` kèm `sha`), GitHub 409 thì trả `blocked`.
+- `src/github-port.ts`: thêm `getPr` (kèm `headRef`), `getRefSha`, `listRunsForSha` (quyền Actions: read), `mergePr`.
+- Test: `merge-gate.test.ts` 7, `merge-flow.test.ts` 6, `github-port.test.ts` 12 (fetch giả). `github-live.int.test.ts` 3 test live trên repo thật: đọc `actions/runs` của `main`, đối soát, và T24 với head đổi sau khi duyệt (bị chặn, không merge, `main` không đổi). Dọn PR và nhánh trong `finally`.
+- Phát hiện khi chạy live: PR head trễ so với ref vài giây sau khi đẩy commit. Đây là lý do cổng dùng ref. Lần đầu test đọc PR head và ref ngay nên lỗi, em đã sửa.
+- Quyết định: không cần quyền Checks. Dùng `actions/runs` theo lựa chọn đã thống nhất.
+- Kết quả: `check` 78 unit test, `tsc` sạch, integration 112/112 (3 live bỏ qua khi không có token trong phiên đó), đồng thời 18/18. Live 3/3 khi có token.
+- Chưa làm: T25 (provenance khi merge), T27, ghi `integration_runs` khi merge, E2 (T23).
+
 ## 2026-11-24 - Phase 3, lượt 5: kiểm adapter GitHub trên repo thật
 - `test/github-live.int.test.ts` chạy khi có `GITHUB_TOKEN` (từ `~/.zshrc`, không ghi vào repo). Luồng: đối soát rỗng, tạo nhánh `agent/live-*` từ `main`, tạo commit thử qua Contents API, tạo PR, tìm lại bằng marker, gọi lại `ensureBranch` với SHA hiện tại, rồi đóng PR và xóa nhánh trong `finally`.
 - Kết quả: đạt. Repo không còn PR mở và không còn nhánh thử.

@@ -87,4 +87,71 @@ export class GitHubGitPort implements GitPort {
     const j = (await res.json()) as { number: number };
     return { number: String(j.number) };
   }
+
+  /** Trạng thái PR cần cho cổng merge: SHA head, nhánh đích, đã merge hay chưa. */
+  async getPr(
+    number: string,
+  ): Promise<{ number: string; state: string; merged: boolean; headSha: string; headRef: string; baseRef: string }> {
+    const res = await this.call('GET', `/pulls/${encodeURIComponent(number)}`);
+    if (res.status !== 200) return this.fail(res);
+    const j = (await res.json()) as {
+      number: number;
+      state: string;
+      merged: boolean;
+      head: { sha: string; ref: string };
+      base: { ref: string };
+    };
+    return {
+      number: String(j.number),
+      state: j.state,
+      merged: j.merged,
+      headSha: j.head.sha,
+      headRef: j.head.ref,
+      baseRef: j.base.ref,
+    };
+  }
+
+  /** SHA hiện tại của nhánh (nguồn sự thật cho head; PR head có thể trễ vài giây sau khi đẩy). */
+  async getRefSha(branch: string): Promise<string | null> {
+    const res = await this.call('GET', `/git/ref/heads/${branch}`);
+    if (res.status === 404) return null;
+    if (res.status !== 200) return this.fail(res);
+    const j = (await res.json()) as { object: { sha: string } };
+    return j.object.sha;
+  }
+
+  /** Các run GitHub Actions của một commit (dùng quyền Actions: read, không cần Checks). */
+  async listRunsForSha(
+    sha: string,
+  ): Promise<{ id: number; path: string; headSha: string; status: string; conclusion: string | null }[]> {
+    const res = await this.call('GET', `/actions/runs?head_sha=${encodeURIComponent(sha)}&per_page=100`);
+    if (res.status !== 200) return this.fail(res);
+    const j = (await res.json()) as {
+      workflow_runs: { id: number; path: string; head_sha: string; status: string; conclusion: string | null }[];
+    };
+    return j.workflow_runs.map((r) => ({
+      id: r.id,
+      path: r.path,
+      headSha: r.head_sha,
+      status: r.status,
+      conclusion: r.conclusion,
+    }));
+  }
+
+  /**
+   * Merge với khóa SHA: GitHub từ chối (409) nếu head đã khác `sha`, nên không merge commit chưa được kiểm.
+   */
+  async mergePr(
+    number: string,
+    input: { sha: string; method: 'merge' | 'squash' | 'rebase' },
+  ): Promise<{ sha: string }> {
+    const res = await this.call('PUT', `/pulls/${encodeURIComponent(number)}/merge`, {
+      sha: input.sha,
+      merge_method: input.method,
+    });
+    if (res.status !== 200) return this.fail(res);
+    const j = (await res.json()) as { sha: string; merged: boolean };
+    if (!j.merged) throw new GitHubError(409, 'not_merged');
+    return { sha: j.sha };
+  }
 }
