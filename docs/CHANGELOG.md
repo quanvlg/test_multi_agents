@@ -1,5 +1,12 @@
 # Nhật ký thay đổi
 
+## 2026-11-24 - Phase 3, lượt 7: provenance khi merge (T25)
+- `src/merge-provenance.ts`: `recordMergeProvenance` ghi `merge_method`, `resulting_commit` vào `integration_runs` và audit `integration_merge_recorded` (actor `integration_service`). Từ chối khi PR head gốc không khớp `head_commit` của run (`head_mismatch`) hoặc run không còn mở.
+- Quyết định: không đặt `state = merged`. CHECK của DB bắt buộc `e2_check_run_ref`, mà E2 độc lập (T23) chưa có. Dùng một workflow thường làm E2 giả sẽ sai INV12, nên em không làm.
+- Test (`integration-outbox.conc.test.ts`, 3 test trên `platform_conc`): ghi provenance và giữ `pr_opened`; head không khớp không ghi; DB chặn `merged` thiếu E2 (23514).
+- Chưa làm: squash merge live (cần check xanh, chậm), kiểm base đổi khi squash, đặt `merged`, T27.
+- Kết quả: `check` xanh, `tsc` sạch, integration 112/112, đồng thời 21/21 (11 đồng thời cũ, 7 outbox, 3 mới). Integration 112/112 với 3 test live bỏ qua vì phiên này không có token.
+
 ## 2026-11-24 - Phase 3, lượt 6: cổng merge T24 bằng actions/runs
 - `src/merge-gate.ts`: `mergeGate` thuần. Chặn `head_changed`, `required_run_missing`, `required_run_not_successful`. Dùng run mới nhất của mỗi workflow bắt buộc, khớp đúng head.
 - `src/merge-flow.ts`: `mergeWhenGreen` lấy ref nhánh làm nguồn sự thật (PR head có thể trễ, lệch thì chặn). Merge với khóa SHA (`PUT pulls/{n}/merge` kèm `sha`), GitHub 409 thì trả `blocked`.

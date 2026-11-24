@@ -1,9 +1,10 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Tx } from '../src/claim.js';
 import { PR_REQUESTED, consumeOnce, queueIntegration, SimulatedCrash, type GitPort } from '../src/integration.js';
+import { recordMergeProvenance } from '../src/merge-provenance.js';
 import { ackDelivered, leaseDue, OUTBOX_MAX_ATTEMPTS, purgeDeliveredOutbox } from '../src/outbox.js';
 import { MockWorker, type Clock } from './harness/mock-worker.js';
-import { assertConcDb, count, project, reset, setup, sql } from './committed-fixtures.js';
+import { assertConcDb, count, project, reset, setup, sql, uid } from './committed-fixtures.js';
 
 /**
  * Outbox và Git Integration (T26, T28, T29) trên database commit thật *_conc.
@@ -226,5 +227,89 @@ describe('retention outbox (T29)', () => {
     expect(await outboxRow(PR_REQUESTED)).toEqual([]);
     // Sự kiện miền vẫn còn (audit).
     expect(await count(sql`select count(*)::int as n from domain_events where type = ${PR_REQUESTED}`)).toBe(1);
+  });
+});
+
+describe('provenance khi merge (T25, INV12)', () => {
+  it('ghi merge_method, resulting_commit; trạng thái giữ pr_opened cho tới khi có E2', async () => {
+    const e = await env();
+    const git = new FakeGit();
+    await queue(e);
+    await consumeOnce(sql, git, { now: e.clock.now, visibilityMs: VIS_MS });
+    const run = await runState(e);
+    expect(run.state).toBe('pr_opened');
+    const [row] = await sql<
+      { id: string; head_commit: string }[]
+    >`select id, head_commit from integration_runs where task_id = ${e.taskId}`;
+    const runId = row?.id ?? '';
+    const res = await sql.begin((tx: Tx) =>
+      recordMergeProvenance(tx, {
+        projectId: e.projectId,
+        runId,
+        prNumber: '100',
+        mergeMethod: 'squash',
+        originalPrHead: row?.head_commit ?? '',
+        resultingCommit: 'c'.repeat(40),
+        now: e.clock.now,
+        actorId: uid(),
+        correlationId: uid(),
+      }),
+    );
+    expect(res).toBe('recorded');
+    const [after] = await sql<{ state: string; merge_method: string; resulting_commit: string }[]>`
+      select state, merge_method, resulting_commit from integration_runs where id = ${runId}`;
+    expect(after).toEqual({ state: 'pr_opened', merge_method: 'squash', resulting_commit: 'c'.repeat(40) });
+  });
+
+  it('PR head gốc không khớp run: không ghi provenance', async () => {
+    const e = await env();
+    const git = new FakeGit();
+    await queue(e);
+    await consumeOnce(sql, git, { now: e.clock.now, visibilityMs: VIS_MS });
+    const [row] = await sql<{ id: string }[]>`select id from integration_runs where task_id = ${e.taskId}`;
+    const res = await sql.begin((tx: Tx) =>
+      recordMergeProvenance(tx, {
+        projectId: e.projectId,
+        runId: row?.id ?? '',
+        prNumber: '100',
+        mergeMethod: 'squash',
+        originalPrHead: 'd'.repeat(40),
+        resultingCommit: 'c'.repeat(40),
+        now: e.clock.now,
+        actorId: uid(),
+        correlationId: uid(),
+      }),
+    );
+    expect(res).toBe('head_mismatch');
+    const [after] = await sql<
+      { merge_method: string | null }[]
+    >`select merge_method from integration_runs where id = ${row?.id ?? ''}`;
+    expect(after?.merge_method).toBeNull();
+  });
+
+  it('DB chặn state merged thiếu e2_check_run_ref (23514), kể cả khi đã có provenance', async () => {
+    const e = await env();
+    const git = new FakeGit();
+    await queue(e);
+    await consumeOnce(sql, git, { now: e.clock.now, visibilityMs: VIS_MS });
+    const [row] = await sql<
+      { id: string; head_commit: string }[]
+    >`select id, head_commit from integration_runs where task_id = ${e.taskId}`;
+    await sql.begin((tx: Tx) =>
+      recordMergeProvenance(tx, {
+        projectId: e.projectId,
+        runId: row?.id ?? '',
+        prNumber: '100',
+        mergeMethod: 'squash',
+        originalPrHead: row?.head_commit ?? '',
+        resultingCommit: 'c'.repeat(40),
+        now: e.clock.now,
+        actorId: uid(),
+        correlationId: uid(),
+      }),
+    );
+    await expect(sql`update integration_runs set state = 'merged' where id = ${row?.id ?? ''}`).rejects.toMatchObject({
+      code: '23514',
+    });
   });
 });
