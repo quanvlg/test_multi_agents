@@ -1,0 +1,45 @@
+# CI verifier E2 (D18, spec §8.2, T23). Owner quản lý; Worker không được sửa (ci-config-guard chặn `.github/**`).
+# Chạy độc lập trên đúng head SHA của PR. Không merge tự động: cổng merge đọc kết quả run này qua actions/runs.
+name: owner-ci-verifier
+
+on:
+  pull_request:
+  push:
+    # D38: chạy cả trên nhánh agent để có E2 trước khi Boss approve. Trên push, GitHub lấy workflow của chính nhánh đó,
+    # nên handoff sửa `.github/**` phải bị từ chối ở bước kiểm evidence (D36) trước khi tới review.
+    branches: [main, 'agent/**']
+
+permissions:
+  contents: read
+
+jobs:
+  e2-verify:
+    name: e2-verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Xác định head SHA (PR dùng head, không dùng merge commit)
+        id: head
+        run: echo "sha=${HEAD_SHA}" >> "$GITHUB_OUTPUT"
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.head.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Build (typecheck), lint, test, kiến trúc
+        run: npm run check
+      - name: Ghi tham chiếu E2 vào summary
+        run: |
+          {
+            echo "### E2 verifier"
+            echo "- e2_check_run_ref: actions/runs/${GITHUB_RUN_ID}@${HEAD_SHA}"
+            echo "- head_sha: ${HEAD_SHA}"
+          } >> "$GITHUB_STEP_SUMMARY"
+        env:
+          HEAD_SHA: ${{ steps.head.outputs.sha }}
