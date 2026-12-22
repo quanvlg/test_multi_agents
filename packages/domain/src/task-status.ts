@@ -24,3 +24,6 @@ export const TERMINAL_TASK_STATUSES: readonly TaskStatus[] = ['done', 'cancelled
 export function isTerminal(status: TaskStatus): boolean {
   return TERMINAL_TASK_STATUSES.includes(status);
 }
+
+/** PR thử AC-01: cố tình vi phạm prefer-const. */
+export let trialLintValue = 1;
