@@ -13,7 +13,7 @@ describe('task status (spec §5.1)', () => {
   });
 });
 
-test('PR thử: đếm trạng thái kết thúc', async () => {
+it('PR thử: đếm trạng thái kết thúc', async () => {
   const { terminalCount } = await import('../src/task-status.js');
   expect(terminalCount()).toBe(2);
 });
