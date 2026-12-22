@@ -8,5 +8,5 @@
       "@mac/platform": ["packages/platform/src/index.ts"]
     }
   },
-  "include": ["apps/**/*.ts", "packages/**/*.ts", "scripts/**/*.ts", "vitest.config.ts"]
+  "include": ["apps/**/*.ts", "packages/**/*.ts", "scripts/**/*.ts", "vitest.config.ts", "tests/acceptance/**/*.ts"]
 }

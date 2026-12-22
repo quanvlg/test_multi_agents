@@ -10,7 +10,8 @@
     "docs:watch": "node tools/docs-builder/build.ts --watch",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint .",
-    "test": "vitest run --exclude '**/*.{int,conc}.test.ts'",
+    "test": "vitest run --exclude '**/*.{int,conc}.test.ts' --exclude 'tests/acceptance/**'",
+    "test:coverage": "vitest run --exclude '**/*.{int,conc}.test.ts' --exclude 'tests/acceptance/**' --coverage --coverage.reporter=lcov",
     "db:migrate": "node scripts/db-migrate.ts",
     "pretest:integration": "npm run db:migrate",
     "test:integration": "vitest run .int.test",
@@ -25,6 +26,7 @@
   "devDependencies": {
     "@eslint/js": "^9.0.0",
     "@types/node": "^26.0.0",
+    "@vitest/coverage-v8": "^5.1.1",
     "dependency-cruiser": "^16.0.0",
     "eslint": "^9.0.0",
     "markdown-it": "^15.0.3",

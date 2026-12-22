@@ -1,0 +1,19 @@
+# Gọi CI dùng chung từ agent-platform. SHA ở `uses:` và `platform_ref` phải trùng nhau.
+# Check bắt buộc trong ruleset tên là "ci / ci-gate".
+name: platform-ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  ci:
+    permissions:
+      contents: read
+    uses: quanvlg/agent-platform/.github/workflows/product-ci.yml@4fd58c45a9389a8f2638b1490e5bb07137671f52
+    with:
+      platform_repository: quanvlg/agent-platform
+      platform_ref: 4fd58c45a9389a8f2638b1490e5bb07137671f52
