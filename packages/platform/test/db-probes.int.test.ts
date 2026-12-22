@@ -46,7 +46,7 @@ const uid = (): string => randomUUID();
 const hex = (n: number): string => (randomUUID() + randomUUID()).replace(/-/g, '').slice(0, n);
 const h64 = (): string => hex(64);
 const sfx = (): string => randomUUID().slice(0, 8);
-const inDays = (d: number): Date => new Date(Date.now() + d * 86_400_000);
+const inDays = (d: number, from = new Date()): Date => new Date(from.getTime() + d * 86_400_000);
 
 interface Chain {
   pid: string;
@@ -500,7 +500,7 @@ describe('tương thích (INV10, §8.1)', () => {
         insert into compatibility_profiles (id, tuple_digest, os_type, cli_name, cli_version, adapter_version, omniroute_version,
           omniroute_config_digest, model_profile_id, cases_passed, status, valid_from, valid_until, verified_by, evidence_uri)
         values (${uid()}, ${p.digest}, 'windows', 'claude-code', '2.1.326', '0.1.0', '3.8.54', ${h64()}, 'profile-a', 19,
-          'eligible', ${now}, ${inDays(p.days)}, ${uid()}, 'evidence://x')`);
+          'eligible', ${now}, ${inDays(p.days, now)}, ${uid()}, 'evidence://x')`);
       expect(code).toBe('23514');
     });
   });
@@ -513,7 +513,7 @@ describe('tương thích (INV10, §8.1)', () => {
         insert into compatibility_profiles (id, tuple_digest, os_type, cli_name, cli_version, adapter_version, omniroute_version,
           omniroute_config_digest, model_profile_id, cases_passed, status, valid_from, valid_until, verified_by, evidence_uri)
         values (${uid()}, ${p.digest}, 'windows', 'claude-code', '2.1.326', '0.1.0', '3.8.54', ${h64()}, 'profile-a', 20,
-          'eligible', ${now}, ${inDays(p.days)}, ${uid()}, 'evidence://x')`);
+          'eligible', ${now}, ${inDays(p.days, now)}, ${uid()}, 'evidence://x')`);
       expect(code).toBe('23514');
     });
   });
@@ -527,7 +527,7 @@ describe('tương thích (INV10, §8.1)', () => {
         insert into compatibility_profiles (id, tuple_digest, os_type, cli_name, cli_version, adapter_version, omniroute_version,
           omniroute_config_digest, model_profile_id, cases_passed, status, valid_from, valid_until, verified_by, evidence_uri)
         values (${uid()}, ${p.digest}, 'windows', 'claude-code', '2.1.326', '0.1.0', '3.8.54', ${h64()}, 'profile-a', 20,
-          'eligible', ${now}, ${inDays(p.days)}, ${uid()}, 'evidence://x')`.then(() => true),
+          'eligible', ${now}, ${inDays(p.days, now)}, ${uid()}, 'evidence://x')`.then(() => true),
       ).resolves.toBe(true);
     });
   });
