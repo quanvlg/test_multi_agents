@@ -24,3 +24,17 @@ export const TERMINAL_TASK_STATUSES: readonly TaskStatus[] = ['done', 'cancelled
 export function isTerminal(status: TaskStatus): boolean {
   return TERMINAL_TASK_STATUSES.includes(status);
 }
+
+/** PR thử AC-01: code mới không có test. */
+export function describeStatus(status: TaskStatus): string {
+  if (status === 'done') {
+    return 'hoàn tất';
+  }
+  if (status === 'cancelled') {
+    return 'đã huỷ';
+  }
+  if (status === 'blocked') {
+    return 'bị chặn';
+  }
+  return 'đang xử lý';
+}
