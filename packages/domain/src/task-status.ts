@@ -24,3 +24,8 @@ export const TERMINAL_TASK_STATUSES: readonly TaskStatus[] = ['done', 'cancelled
 export function isTerminal(status: TaskStatus): boolean {
   return TERMINAL_TASK_STATUSES.includes(status);
 }
+
+/** PR thử AC-01: số trạng thái kết thúc. */
+export function terminalCount(): number {
+  return TERMINAL_TASK_STATUSES.length;
+}

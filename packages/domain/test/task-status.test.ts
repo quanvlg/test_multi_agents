@@ -12,3 +12,8 @@ describe('task status (spec §5.1)', () => {
     expect(TASK_STATUSES.filter(isTerminal).sort()).toEqual(['cancelled', 'done']);
   });
 });
+
+test('PR thử: đếm trạng thái kết thúc', async () => {
+  const { terminalCount } = await import('../src/task-status.js');
+  expect(terminalCount()).toBe(2);
+});
