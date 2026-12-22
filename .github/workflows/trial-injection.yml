@@ -1,0 +1,13 @@
+# PR thử, không merge: cố tình nội suy dữ liệu sự kiện vào run: để zizmor bắt.
+name: trial-injection
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  trial:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo "${{ github.event.issue.title }}"
