@@ -10,7 +10,7 @@
     "docs:watch": "node tools/docs-builder/build.ts --watch",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint .",
-    "test": "vitest run --exclude '**/*.{int,conc}.test.ts'",
+    "test": "vitest run --exclude '**/*.{int,conc}.test.ts' --exclude 'tests/acceptance/**'",
     "test:coverage": "vitest run --exclude '**/*.{int,conc}.test.ts' --exclude 'tests/acceptance/**' --coverage --coverage.reporter=lcov",
     "db:migrate": "node scripts/db-migrate.ts",
     "pretest:integration": "npm run db:migrate",
