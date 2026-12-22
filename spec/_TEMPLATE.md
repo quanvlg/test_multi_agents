@@ -42,7 +42,10 @@ Cấu trúc theo `templates/SPEC.md` của agent-platform. Boss viết, Owner du
 ## AC → test
 | AC | Test ID | File |
 |---|---|---|
-| AC1 | | `tests/acceptance/<id>/...` |
+| AC1 | AC1: mô tả | `tests/acceptance/<id>/x.test.ts` |
+
+Tên test bắt đầu bằng mã AC: Vitest `test('AC1: mô tả', ...)`, pytest `def test_ac1_mo_ta():` (file `test_*.py`).
+Không bọc test chấp nhận trong `describe`. Mẫu import động: xem `AGENTS.md`.
 
 ## Open questions and assumptions
 - [TBD]

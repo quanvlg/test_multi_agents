@@ -13,7 +13,7 @@ jobs:
   ci:
     permissions:
       contents: read
-    uses: quanvlg/agent-platform/.github/workflows/product-ci.yml@cc495b1a9ace94b1658c970d63356243bdfc5921
+    uses: quanvlg/agent-platform/.github/workflows/product-ci.yml@4fd58c45a9389a8f2638b1490e5bb07137671f52
     with:
       platform_repository: quanvlg/agent-platform
-      platform_ref: cc495b1a9ace94b1658c970d63356243bdfc5921
+      platform_ref: 4fd58c45a9389a8f2638b1490e5bb07137671f52
