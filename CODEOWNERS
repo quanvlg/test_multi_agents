@@ -1,0 +1,15 @@
+# Đường dẫn nhạy cảm: agent không được sửa, người phải duyệt.
+*                    @quanvlg
+/.github/            @quanvlg
+/.claude/            @quanvlg
+/.mcp.json           @quanvlg
+/CLAUDE.md           @quanvlg
+/AGENTS.md           @quanvlg
+/CODEOWNERS          @quanvlg
+/.tool-versions      @quanvlg
+/spec/               @quanvlg
+/tests/acceptance/   @quanvlg
+/package.json        @quanvlg
+/package-lock.json   @quanvlg
+/pyproject.toml      @quanvlg
+/uv.lock             @quanvlg
