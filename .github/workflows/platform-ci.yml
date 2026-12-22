@@ -16,4 +16,4 @@ jobs:
     uses: quanvlg/agent-platform/.github/workflows/product-ci.yml@cc495b1a9ace94b1658c970d63356243bdfc5921
     with:
       platform_repository: quanvlg/agent-platform
-      platform_ref: 0123456789abcdef0123456789abcdef01234567
+      platform_ref: cc495b1a9ace94b1658c970d63356243bdfc5921
