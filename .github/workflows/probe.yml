@@ -1,0 +1,98 @@
+name: probe
+on:
+  push:
+    branches: [probe/hanh-vi]
+permissions: {}
+jobs:
+  buoc_loi:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      reason: ${{ steps.a.outputs.reason }}
+      called: ${{ steps.b.outputs.called || (steps.b.outcome == 'skipped' && 'false') || '' }}
+    steps:
+      - id: a
+        run: echo "reason=quota" >>"$GITHUB_OUTPUT"; exit 10
+      - id: b
+        run: echo "called=true" >>"$GITHUB_OUTPUT"
+  buoc_qua_gio:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      reason: ${{ steps.a.outcome == 'failure' && 'infra' || steps.a.outcome }}
+    steps:
+      - id: a
+        timeout-minutes: 1
+        run: sleep 200
+  job_qua_gio:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
+    steps:
+      - run: sleep 200
+  artifact_trung_ten:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      id: ${{ steps.up.outputs.artifact-id }}
+    steps:
+      - run: echo x >x
+      - id: up
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: probe
+          path: x
+          retention-days: 1
+  khong_cache:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    cache-mode: none
+    steps:
+      - run: echo x >x
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: x
+          key: probe-${{ github.run_id }}
+  # Như verify_1 → agent_2 → verify_2 → publish khi vòng một đạt.
+  vong_1:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      result: ${{ steps.a.outputs.result }}
+    steps:
+      - id: a
+        run: echo "result=pass" >>"$GITHUB_OUTPUT"
+  vong_2:
+    needs: vong_1
+    if: needs.vong_1.outputs.result == 'fail_code'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: exit 1
+  kiem_2:
+    needs: [vong_1, vong_2]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      result: ${{ steps.a.outputs.result }}
+    steps:
+      - id: a
+        run: echo "result=pass" >>"$GITHUB_OUTPUT"
+  mo_pr:
+    needs: [vong_1, vong_2, kiem_2]
+    if: >-
+      !cancelled() &&
+      ((needs.vong_1.result == 'success' && needs.vong_1.outputs.result == 'pass') ||
+      (needs.kiem_2.result == 'success' && needs.kiem_2.outputs.result == 'pass'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: echo "publish chạy"
+  ket_qua:
+    needs: [buoc_loi, buoc_qua_gio, job_qua_gio, artifact_trung_ten, khong_cache, vong_1, vong_2, kiem_2, mo_pr]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: echo "$NEEDS"
